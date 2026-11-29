@@ -25,8 +25,10 @@ public class KafkaDispatchListener {
     private final Executor workers;
 
     public KafkaDispatchListener(JsonMapper json, NotificationDeliveryService delivery, Clock clock, Executor workers) {
-        this.events = json.readerFor(NotificationOutboxEvent.class)
-                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        this.events = json.readerFor(DispatchRequestedV1.class)
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                        DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
+                        DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES);
         this.delivery = Objects.requireNonNull(delivery);
         this.clock = Objects.requireNonNull(clock);
         this.workers = Objects.requireNonNull(workers);
@@ -73,11 +75,11 @@ public class KafkaDispatchListener {
     private NotificationOutboxEvent decode(String payload) {
         if (payload != null) {
             try {
-                NotificationOutboxEvent event = events.readValue(payload);
-                if (event != null) {
-                    return event;
+                DispatchRequestedV1 message = events.readValue(payload);
+                if (message != null) {
+                    return message.toEvent();
                 }
-            } catch (JacksonException ex) {
+            } catch (JacksonException | IllegalArgumentException ex) {
                 throw new IllegalArgumentException("발송 이벤트 형식이 올바르지 않습니다.");
             }
         }
