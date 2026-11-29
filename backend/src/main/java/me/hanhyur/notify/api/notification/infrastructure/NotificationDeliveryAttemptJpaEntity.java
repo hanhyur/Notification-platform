@@ -2,9 +2,12 @@ package me.hanhyur.notify.api.notification.infrastructure;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import me.hanhyur.notify.api.notification.application.OperatorNotificationHistory;
+import me.hanhyur.notify.api.notification.domain.AttemptStatus;
 import me.hanhyur.notify.api.notification.domain.DeliveryDecision;
 
 import java.time.Instant;
@@ -27,8 +30,9 @@ public class NotificationDeliveryAttemptJpaEntity {
     @Column(name = "attempt_no", nullable = false)
     private int attemptNo;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, columnDefinition = "text")
-    private String status;
+    private AttemptStatus status;
 
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
@@ -52,18 +56,21 @@ public class NotificationDeliveryAttemptJpaEntity {
     }
 
     OperatorNotificationHistory.Attempt toAttempt() {
-        return new OperatorNotificationHistory.Attempt(attemptId, notificationId, dispatchId, attemptNo, status,
+        return new OperatorNotificationHistory.Attempt(attemptId, notificationId, dispatchId, attemptNo, status.name(),
                 failureCategory, startedAt, finishedAt, providerReference, errorCode, errorSummary);
     }
 
-    Instant finish(DeliveryDecision decision, String reference, Instant now) {
-        finishedAt = now.isBefore(startedAt) ? startedAt : now;
+    Instant startedAt() {
+        return startedAt;
+    }
+
+    void finish(DeliveryDecision decision, String reference, Instant finishedAt) {
+        this.finishedAt = finishedAt;
         status = decision.attemptStatus();
         failureCategory = decision.errorCode();
         providerReference = reference;
         errorCode = decision.errorCode();
         errorSummary = decision.errorSummary();
-        return finishedAt;
     }
 
     NotificationDeliveryAttemptJpaEntity(UUID notificationId, UUID dispatchId, int attemptNo, Instant startedAt) {
@@ -71,7 +78,7 @@ public class NotificationDeliveryAttemptJpaEntity {
         this.notificationId = notificationId;
         this.dispatchId = dispatchId;
         this.attemptNo = attemptNo;
-        this.status = "STARTED";
+        this.status = AttemptStatus.STARTED;
         this.startedAt = startedAt;
     }
 }

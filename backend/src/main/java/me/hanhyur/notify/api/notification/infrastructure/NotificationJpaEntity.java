@@ -7,14 +7,12 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import me.hanhyur.notify.api.notification.domain.Channel;
-import me.hanhyur.notify.api.notification.domain.DeliveryDecision;
 import me.hanhyur.notify.api.notification.domain.Notification;
-import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
+import me.hanhyur.notify.api.notification.domain.NotificationTransition;
 
 import java.time.Instant;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 @Entity
@@ -81,72 +79,17 @@ public class NotificationJpaEntity {
     protected NotificationJpaEntity() {
     }
 
-    boolean isSending(NotificationOutboxEvent event) {
-        return status == NotificationStatus.SENDING && currentDispatchId.equals(event.dispatchId())
-                && generation == event.generation();
-    }
-
-    NotificationOutboxEvent retryManually(UUID newDispatchId, Instant at) {
-        status = NotificationStatus.QUEUED;
-        currentDispatchId = newDispatchId;
-        generation++;
-        retryCount = 0;
-        version++;
-
-        updatedAt = at;
-        acceptedAt = null;
-        completedAt = null;
-        lastErrorCode = null;
-        errorSummary = null;
-
-        return new NotificationOutboxEvent(
-                UUID.randomUUID(),
-                notificationId,
-                currentDispatchId,
-                generation,
-                at,
-                at
-        );
-    }
-
-    void resolveUnknown(NotificationStatus resultingStatus, Instant at) {
-        status = resultingStatus;
-        updatedAt = at;
-        acceptedAt = resultingStatus == NotificationStatus.ACCEPTED ? at : null;
-        completedAt = at;
-        lastErrorCode = null;
-        errorSummary = null;
-        version++;
-    }
-
-    int retryCount() {
-        return retryCount;
-    }
-
-    Optional<NotificationOutboxEvent> finish(DeliveryDecision decision, Instant now) {
-        status = decision.status();
-        acceptedAt = status == NotificationStatus.ACCEPTED ? now : null;
-        completedAt = status == NotificationStatus.ACCEPTED || status == NotificationStatus.FAILED ? now : null;
-        lastErrorCode = decision.errorCode();
-        errorSummary = decision.errorSummary();
-        updatedAt = now;
-        version++;
-
-        if (decision.retryDelay() == null) {
-            return Optional.empty();
-        }
-
-        currentDispatchId = UUID.randomUUID();
-        retryCount++;
-
-        return Optional.of(new NotificationOutboxEvent(
-                UUID.randomUUID(),
-                notificationId,
-                currentDispatchId,
-                generation,
-                now,
-                now.plus(decision.retryDelay())
-        ));
+    void apply(NotificationTransition change) {
+        status = change.status();
+        currentDispatchId = change.dispatchId();
+        generation = change.generation();
+        retryCount = change.retryCount();
+        version = change.version();
+        updatedAt = change.updatedAt();
+        acceptedAt = change.acceptedAt();
+        completedAt = change.completedAt();
+        lastErrorCode = change.errorCode();
+        errorSummary = change.errorSummary();
     }
 
     public static NotificationJpaEntity fromDomain(Notification notification) {

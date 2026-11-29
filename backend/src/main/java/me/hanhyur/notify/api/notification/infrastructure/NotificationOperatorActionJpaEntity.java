@@ -6,8 +6,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import me.hanhyur.notify.api.notification.application.OperatorActionRecord;
 import me.hanhyur.notify.api.notification.application.OperatorNotificationHistory;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
+import me.hanhyur.notify.api.notification.domain.OperatorActionKind;
+import me.hanhyur.notify.api.notification.domain.OperatorResolution;
 import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
@@ -27,8 +30,9 @@ class NotificationOperatorActionJpaEntity {
     @Column(name = "operator_id", nullable = false)
     private UUID operatorId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "text")
-    private String action;
+    private OperatorActionKind action;
 
     @Column(length = 500)
     private String reason;
@@ -36,8 +40,9 @@ class NotificationOperatorActionJpaEntity {
     @Column(length = 1000)
     private String evidence;
 
+    @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "text")
-    private String resolution;
+    private OperatorResolution resolution;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "previous_status", nullable = false, columnDefinition = "text")
@@ -56,11 +61,11 @@ class NotificationOperatorActionJpaEntity {
     protected NotificationOperatorActionJpaEntity() {
     }
 
-    NotificationOperatorActionJpaEntity(UUID notificationId, OperatorNotificationHistory.Action entry) {
+    NotificationOperatorActionJpaEntity(UUID notificationId, OperatorActionRecord entry) {
         this.id = entry.id();
         this.notificationId = notificationId;
         this.operatorId = entry.operatorId();
-        this.action = entry.action();
+        this.action = entry.kind();
         this.reason = entry.reason();
         this.evidence = entry.evidence();
         this.resolution = entry.resolution();
@@ -71,7 +76,8 @@ class NotificationOperatorActionJpaEntity {
     }
 
     OperatorNotificationHistory.Action toAction() {
-        return new OperatorNotificationHistory.Action(id, operatorId, action, reason, evidence, resolution,
+        return new OperatorNotificationHistory.Action(id, operatorId, action.name(), reason, evidence,
+                resolution == null ? null : resolution.name(),
                 previousStatus, resultingStatus, generation, createdAt);
     }
 }

@@ -2,10 +2,12 @@ package me.hanhyur.notify.api.notification.infrastructure;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import me.hanhyur.notify.api.notification.domain.AttemptStatus;
 import me.hanhyur.notify.api.notification.domain.DeliveryDecision;
 import me.hanhyur.notify.api.notification.domain.NotificationDeliveryResultRepository;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxRepository;
+import me.hanhyur.notify.api.notification.domain.NotificationTransition;
 import me.hanhyur.notify.api.notification.domain.ProviderResult;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
@@ -36,18 +38,25 @@ public class JpaNotificationDeliveryResultRepository implements NotificationDeli
     public void finish(NotificationOutboxEvent event, ProviderResult result, Instant now) {
         var notification = entityManager.find(NotificationJpaEntity.class, event.notificationId(),
                 LockModeType.PESSIMISTIC_WRITE);
-        if (notification == null || !notification.isSending(event) || !matchesStoredEvent(event)) {
+        if (notification == null) {
+            return;
+        }
+        var current = notification.toDomain();
+        if (!current.isSending(event) || !matchesStoredEvent(event)) {
             return;
         }
         var attempt = attempts.findByNotificationIdAndDispatchIdAndStatus(
-                event.notificationId(), event.dispatchId(), "STARTED");
+                event.notificationId(), event.dispatchId(), AttemptStatus.STARTED);
         if (attempt.isEmpty()) {
             return;
         }
 
-        var decision = DeliveryDecision.decide(result.outcome(), notification.retryCount());
-        Instant finishedAt = attempt.get().finish(decision, result.reference(), now);
-        notification.finish(decision, finishedAt).ifPresent(outbox::insert);
+        var decision = DeliveryDecision.decide(result.outcome(), current.retryCount());
+        var startedAttempt = attempt.get();
+        var change = NotificationTransition.finish(current, decision, startedAttempt.startedAt(), now);
+        startedAttempt.finish(decision, result.reference(), change.updatedAt());
+        notification.apply(change);
+        change.nextDispatch().ifPresent(outbox::insert);
         events.publishEvent(new DeliveryResultRecorded(
                 event.notificationId(), event.dispatchId(), event.eventId(), decision.status()));
     }

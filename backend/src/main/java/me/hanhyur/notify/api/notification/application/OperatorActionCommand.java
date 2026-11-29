@@ -2,63 +2,44 @@ package me.hanhyur.notify.api.notification.application;
 
 import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import me.hanhyur.notify.api.notification.domain.Notification;
-import me.hanhyur.notify.api.notification.domain.NotificationStatus;
+import me.hanhyur.notify.api.notification.domain.OperatorActionKind;
+import me.hanhyur.notify.api.notification.domain.OperatorResolution;
 
 import java.util.Objects;
 import java.util.regex.Pattern;
 
 public record OperatorActionCommand(
-        Kind kind,
+        OperatorActionKind kind,
         long expectedVersion,
-        Resolution resolution,
+        OperatorResolution resolution,
         String note
 ) {
-    public enum Kind { RETRY, RESOLVE_UNKNOWN }
-    public enum Resolution { ACCEPTED, NOT_SENT }
-
     public OperatorActionCommand {
         Objects.requireNonNull(kind);
         Objects.requireNonNull(note);
 
-        if ((kind == Kind.RESOLVE_UNKNOWN) != (resolution != null)) {
+        if ((kind == OperatorActionKind.RESOLVE_UNKNOWN) != (resolution != null)) {
             throw new IllegalArgumentException("결과 정리 명령에만 확인 결과가 필요합니다.");
         }
     }
 
     public static OperatorActionCommand retry(long expectedVersion, String reason) {
-        return new OperatorActionCommand(Kind.RETRY, expectedVersion, null, reason);
+        return new OperatorActionCommand(OperatorActionKind.RETRY, expectedVersion, null, reason);
     }
 
-    public static OperatorActionCommand resolve(long expectedVersion, Resolution resolution, String evidence) {
-        return new OperatorActionCommand(Kind.RESOLVE_UNKNOWN, expectedVersion, resolution, evidence);
+    public static OperatorActionCommand resolve(long expectedVersion, OperatorResolution resolution, String evidence) {
+        return new OperatorActionCommand(OperatorActionKind.RESOLVE_UNKNOWN, expectedVersion, resolution, evidence);
     }
 
-    NotificationStatus resultingStatus(Notification notification) {
-        if (expectedVersion != notification.version()) {
+    void requireApplicable(Notification notification) {
+        if (expectedVersion != notification.version() || !kind.supports(notification.status())) {
             throw OperatorActionException.conflict();
         }
-
-        if (kind == Kind.RETRY) {
-            if (notification.status() != NotificationStatus.FAILED) {
-                throw OperatorActionException.conflict();
-            }
-
-            return NotificationStatus.QUEUED;
-        }
-
-        if (notification.status() != NotificationStatus.UNKNOWN) {
-            throw OperatorActionException.conflict();
-        }
-
-        return switch (resolution) {
-            case ACCEPTED -> NotificationStatus.ACCEPTED;
-            case NOT_SENT -> NotificationStatus.FAILED;
-        };
     }
 
     void validateAuditText(Notification notification) {
         if (mentions(notification.recipient()) || mentions(notification.content())) {
-            throw OperatorActionException.invalid(kind == Kind.RETRY ? "reason" : "evidence",
+            throw OperatorActionException.invalid(kind == OperatorActionKind.RETRY ? "reason" : "evidence",
                     "조치 기록에서 수신 주소와 알림 본문을 빼 주세요.");
         }
     }

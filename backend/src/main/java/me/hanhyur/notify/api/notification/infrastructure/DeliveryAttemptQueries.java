@@ -1,5 +1,6 @@
 package me.hanhyur.notify.api.notification.infrastructure;
 
+import me.hanhyur.notify.api.notification.domain.AttemptStatus;
 import org.springframework.data.repository.Repository;
 
 import java.util.Optional;
@@ -10,7 +11,7 @@ interface DeliveryAttemptQueries extends Repository<NotificationDeliveryAttemptJ
     Optional<AttemptNumber> findFirstByNotificationIdOrderByAttemptNoDesc(UUID notificationId);
 
     Optional<NotificationDeliveryAttemptJpaEntity> findByNotificationIdAndDispatchIdAndStatus(
-            UUID notificationId, UUID dispatchId, String status);
+            UUID notificationId, UUID dispatchId, AttemptStatus status);
 
     record AttemptNumber(int attemptNo) {}
 }
