@@ -1,6 +1,6 @@
 package me.hanhyur.notify.api.notification.config;
 
-import me.hanhyur.notify.api.notification.application.NotificationOutboxPublicationService;
+import me.hanhyur.notify.api.notification.outbox.NotificationOutboxPublicationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

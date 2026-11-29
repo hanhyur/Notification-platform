@@ -1,7 +1,7 @@
 package me.hanhyur.notify.api.notification.config;
 
-import me.hanhyur.notify.api.notification.application.NotificationOutboxPublicationService;
-import me.hanhyur.notify.api.notification.infrastructure.OutboxPublicationScheduler;
+import me.hanhyur.notify.api.notification.outbox.NotificationOutboxPublicationService;
+import me.hanhyur.notify.api.notification.outbox.scheduling.OutboxPublicationScheduler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
