@@ -1,4 +1,4 @@
-package me.hanhyur.notify.api.notification.domain;
+package me.hanhyur.notify.api.common.exception;
 
 public class NotificationScheduleException extends IllegalArgumentException {
 

@@ -210,7 +210,8 @@ class OperatorNotificationQueryIntegrationTest {
         for (String path : List.of(NOTIFICATIONS + "/bad-id", NOTIFICATIONS + "?cursor=not-a-cursor",
                 NOTIFICATIONS + "?size=two", NOTIFICATIONS + "?view=ARCHIVE", NOTIFICATIONS + "?status=BOUNCED",
                 DASHBOARD + "?from=yesterday&to=" + NOW)) {
-            problem(get(path), 400, "INVALID_REQUEST");
+            assertThat(problem(get(path), 400, "INVALID_REQUEST").get("detail").asString())
+                    .isEqualTo("조회 요청 또는 커서 형식이 올바르지 않습니다.");
         }
         for (String path : List.of(NOTIFICATIONS + "?size=0", NOTIFICATIONS + "?size=101",
                 NOTIFICATIONS + "?size=2147483648", NOTIFICATIONS + "?customerId=a%00b",
@@ -319,7 +320,8 @@ class OperatorNotificationQueryIntegrationTest {
         var target = notification(1, "orders", "EMAIL", "QUEUED", NOW);
         jdbc.sql("alter table notification_operator_actions rename to temporarily_unavailable_actions").update();
         try {
-            problem(get(NOTIFICATIONS + "/" + target.id() + "/actions"), 503, "PERSISTENCE_UNAVAILABLE");
+            var failure = problem(get(NOTIFICATIONS + "/" + target.id() + "/actions"), 503, "PERSISTENCE_UNAVAILABLE");
+            assertThat(failure.get("detail").asString()).isEqualTo("알림 정보를 조회할 수 없습니다.");
         } finally {
             jdbc.sql("alter table temporarily_unavailable_actions rename to notification_operator_actions").update();
         }
@@ -360,13 +362,14 @@ class OperatorNotificationQueryIntegrationTest {
         assertThat(page.get("nextCursor").isNull()).isTrue();
     }
 
-    private void problem(HttpResponse<String> response, int status, String code) {
+    private JsonNode problem(HttpResponse<String> response, int status, String code) {
         assertThat(response.statusCode()).as(response.uri().getPath()).isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/problem+json");
         var body = json.readTree(response.body());
         assertThat(body.get("code").asString()).isEqualTo(code);
         assertThat(body.get("requestId").asString()).isEqualTo(response.headers().firstValue("X-Request-ID").orElseThrow());
         assertThat(body.get("instance").asString()).isEqualTo(response.uri().getPath());
+        return body;
     }
 
     private JsonNode ok(String path) throws Exception {

@@ -1,5 +1,6 @@
 package me.hanhyur.notify.api.notification.application;
 
+import me.hanhyur.notify.api.common.exception.IntegrationRegistrationConflictException;
 import me.hanhyur.notify.api.notification.domain.Channel;
 import me.hanhyur.notify.api.notification.domain.Notification;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;

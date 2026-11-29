@@ -1,5 +1,7 @@
 package me.hanhyur.notify.api.notification.application;
 
+import me.hanhyur.notify.api.common.exception.ErrorCode;
+import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import me.hanhyur.notify.api.notification.domain.Notification;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
 import org.junit.jupiter.api.Test;
@@ -42,7 +44,7 @@ class OperatorActionCommandTest {
 
     private void assertConflict(OperatorActionCommand command) {
         assertThatThrownBy(() -> command.resultingStatus(notification))
-                .isInstanceOfSatisfying(OperatorActionException.class, e -> assertThat(e.reason())
-                        .isEqualTo(OperatorActionException.Reason.STATE_OR_VERSION_CONFLICT));
+                .isInstanceOfSatisfying(OperatorActionException.class, e -> assertThat(e.code())
+                        .isEqualTo(ErrorCode.STATE_OR_VERSION_CONFLICT));
     }
 }

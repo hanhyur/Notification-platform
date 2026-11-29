@@ -1,6 +1,7 @@
 package me.hanhyur.notify.api.notification.web;
 
-import me.hanhyur.notify.api.notification.application.OperatorActionException;
+import me.hanhyur.notify.api.common.exception.ErrorCode;
+import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -22,7 +23,7 @@ class OperatorAuditInputTest {
         for (String text : List.of("참조 키9 확인", "기록값 (키9).", "조회키9번 확인 후 [키9] 재확인")) {
             assertThatThrownBy(() -> audit.validate("evidence", text, request))
                     .isInstanceOfSatisfying(OperatorActionException.class, failure -> {
-                        assertThat(failure.reason()).isEqualTo(OperatorActionException.Reason.VALIDATION_FAILED);
+                        assertThat(failure.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
                         assertThat(failure.field()).isEqualTo("evidence");
                         assertThat(failure.getMessage()).doesNotContain("키9");
                     });
@@ -41,7 +42,7 @@ class OperatorAuditInputTest {
         for (String field : List.of("reason", "evidence")) {
             assertThatThrownBy(() -> audit.validate(field, "수신처 01055551234로 확인했습니다.", request))
                     .isInstanceOfSatisfying(OperatorActionException.class, failure -> {
-                        assertThat(failure.reason()).isEqualTo(OperatorActionException.Reason.VALIDATION_FAILED);
+                        assertThat(failure.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
                         assertThat(failure.field()).isEqualTo(field);
                         assertThat(failure.getMessage()).doesNotContain("01055551234");
                     });

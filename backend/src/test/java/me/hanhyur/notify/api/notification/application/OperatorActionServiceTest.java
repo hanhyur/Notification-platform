@@ -1,5 +1,7 @@
 package me.hanhyur.notify.api.notification.application;
 
+import me.hanhyur.notify.api.common.exception.ErrorCode;
+import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -48,7 +50,7 @@ class OperatorActionServiceTest {
 
         assertThatThrownBy(() -> service.execute(operator, notification, key, retry))
                 .isInstanceOfSatisfying(OperatorActionException.class,
-                        e -> assertThat(e.reason()).isEqualTo(OperatorActionException.Reason.STATE_OR_VERSION_CONFLICT));
+                        e -> assertThat(e.code()).isEqualTo(ErrorCode.STATE_OR_VERSION_CONFLICT));
         verify(store).reserve(operator, "RETRY", key, notification, hash);
         verifyNoMoreInteractions(store);
         verifyNoInteractions(history);

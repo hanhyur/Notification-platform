@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import me.hanhyur.notify.api.notification.application.OperatorActionCommand;
-import me.hanhyur.notify.api.notification.application.OperatorActionException;
+import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import org.hibernate.validator.constraints.CodePointLength;
 import tools.jackson.databind.JsonNode;
 

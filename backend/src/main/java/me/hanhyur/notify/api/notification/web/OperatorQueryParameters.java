@@ -1,6 +1,7 @@
 package me.hanhyur.notify.api.notification.web;
 
-import me.hanhyur.notify.api.notification.application.NotificationQueryException;
+import me.hanhyur.notify.api.common.exception.NotificationQueryException;
+import me.hanhyur.notify.api.common.web.UuidInput;
 import me.hanhyur.notify.api.notification.application.NotificationSearch;
 import me.hanhyur.notify.api.notification.domain.Channel;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
@@ -101,14 +102,6 @@ record OperatorQueryParameters(MultiValueMap<String, String> values) {
     }
 
     static UUID notificationId(String raw) {
-        try {
-            UUID id = UUID.fromString(raw);
-            if (id.toString().equalsIgnoreCase(raw)) {
-                return id;
-            }
-        } catch (IllegalArgumentException e) {
-            throw NotificationQueryException.malformed();
-        }
-        throw NotificationQueryException.malformed();
+        return UuidInput.parse(raw).orElseThrow(NotificationQueryException::malformed);
     }
 }

@@ -248,7 +248,9 @@ class IntegrationNotificationRegistrationTest {
         HttpRequest input = request(ORDERS, UUID.randomUUID().toString(), BODY);
         jdbc.sql("alter table notification_outbox add constraint fail_test_insert check (false) not valid").update();
         try {
-            assertProblem(send(input), 503, "PERSISTENCE_UNAVAILABLE");
+            var failure = assertProblem(send(input), 503, "PERSISTENCE_UNAVAILABLE");
+            assertThat(failure.get("detail").asString())
+                    .isEqualTo("DB에 요청을 안전하게 기록할 수 없어 접수 여부를 확인할 수 없습니다. 같은 키로 다시 요청하세요.");
             assertRows(0);
         } finally {
             jdbc.sql("alter table notification_outbox drop constraint fail_test_insert").update();
