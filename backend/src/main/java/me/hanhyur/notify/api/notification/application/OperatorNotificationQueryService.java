@@ -34,13 +34,13 @@ public class OperatorNotificationQueryService {
 
     public QueryPage<OperatorOverviewQueries.NotificationSummary> notifications(NotificationSearch search,
                                                                                int size, String token) {
-        var scope = cursors.scope("notifications", search);
+        var scope = new QueryCursors.Scope("notifications", search);
         var after = cursors.decode(scope, token);
         Instant reference = after == null ? clock.instant() : after.reference();
         var rows = overview.notifications(search.filter(reference), after == null ? null : after.time(),
                 after == null ? null : after.id(), size + 1);
         return QueryPage.from(rows, size, row -> cursors.encode(scope,
-                new QueryCursors.Position(row.createdAt(), null, row.notificationId(), reference)));
+                QueryCursors.Position.forNotification(row.createdAt(), row.notificationId(), reference)));
     }
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
@@ -50,24 +50,23 @@ public class OperatorNotificationQueryService {
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public QueryPage<OperatorNotificationHistory.Attempt> attempts(UUID notificationId, int size, String token) {
-        var scope = cursors.scope("attempts", notificationId);
+        var scope = new QueryCursors.Scope("attempts", notificationId);
         var after = cursors.decode(scope, token);
         requireNotification(notificationId);
-        var rows = history.attempts(notificationId, after == null ? null : after.attemptNo(),
-                after == null ? null : after.id(), size + 1);
+        var rows = history.attempts(notificationId, after == null ? null : after.attemptNo(), size + 1);
         return QueryPage.from(rows, size, row -> cursors.encode(scope,
-                new QueryCursors.Position(null, row.attemptNo(), row.attemptId(), null)));
+                QueryCursors.Position.forAttempt(row.attemptNo(), row.attemptId())));
     }
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public QueryPage<OperatorNotificationHistory.Action> actions(UUID notificationId, int size, String token) {
-        var scope = cursors.scope("actions", notificationId);
+        var scope = new QueryCursors.Scope("actions", notificationId);
         var after = cursors.decode(scope, token);
         requireNotification(notificationId);
         var rows = history.actions(notificationId, after == null ? null : after.time(),
                 after == null ? null : after.id(), size + 1);
         return QueryPage.from(rows, size, row -> cursors.encode(scope,
-                new QueryCursors.Position(row.createdAt(), null, row.id(), null)));
+                QueryCursors.Position.forAction(row.createdAt(), row.id())));
     }
 
     private void requireNotification(UUID notificationId) {
