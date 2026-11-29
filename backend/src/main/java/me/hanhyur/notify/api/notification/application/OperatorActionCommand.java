@@ -6,6 +6,7 @@ import me.hanhyur.notify.api.notification.domain.OperatorActionKind;
 import me.hanhyur.notify.api.notification.domain.OperatorResolution;
 
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 public record OperatorActionCommand(
@@ -29,6 +30,11 @@ public record OperatorActionCommand(
 
     public static OperatorActionCommand resolve(long expectedVersion, OperatorResolution resolution, String evidence) {
         return new OperatorActionCommand(OperatorActionKind.RESOLVE_UNKNOWN, expectedVersion, resolution, evidence);
+    }
+
+    String fingerprintFor(UUID notificationId) {
+        return RequestFingerprint.hash(notificationId.toString(), kind.name(), Long.toString(expectedVersion),
+                resolution == null ? "" : resolution.name(), note);
     }
 
     void requireApplicable(Notification notification) {

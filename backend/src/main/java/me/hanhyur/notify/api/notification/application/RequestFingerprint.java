@@ -5,24 +5,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.UUID;
 
-final class RequestFingerprint {
+public final class RequestFingerprint {
 
     private RequestFingerprint() {
     }
 
-    static String of(RegisterNotificationCommand command) {
-        return hash(command.customerId(), command.channel().name(), command.recipient(), command.title(),
-                command.content(), command.scheduledAt() == null ? "" : command.scheduledAt().toString());
-    }
-
-    static String of(UUID notificationId, OperatorActionCommand command) {
-        return hash(notificationId.toString(), command.kind().name(), Long.toString(command.expectedVersion()),
-                command.resolution() == null ? "" : command.resolution().name(), command.note());
-    }
-
-    private static String hash(String... fields) {
+    public static String hash(String... fields) {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");

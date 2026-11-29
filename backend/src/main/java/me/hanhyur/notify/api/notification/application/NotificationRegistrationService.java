@@ -5,7 +5,6 @@ import me.hanhyur.notify.api.notification.domain.NotificationFactory;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxRepository;
 import me.hanhyur.notify.api.notification.domain.NotificationRepository;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,13 +16,13 @@ public class NotificationRegistrationService {
     private final NotificationFactory factory;
     private final NotificationRepository repository;
     private final NotificationOutboxRepository outboxRepository;
-    private final ApplicationEventPublisher events;
+    private final RegistrationEvents events;
 
     public NotificationRegistrationService(
             NotificationFactory factory,
             NotificationRepository repository,
             NotificationOutboxRepository outboxRepository,
-            ApplicationEventPublisher events
+            RegistrationEvents events
     ) {
         this.factory = Objects.requireNonNull(factory, "알림 팩토리는 필수입니다.");
         this.repository = Objects.requireNonNull(repository, "알림 저장소는 필수입니다.");
@@ -61,6 +60,6 @@ public class NotificationRegistrationService {
                 event.eventId()
         );
 
-        events.publishEvent(registered);
+        events.registered(registered);
     }
 }

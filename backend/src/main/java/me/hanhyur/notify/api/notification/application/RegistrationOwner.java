@@ -32,7 +32,7 @@ public record RegistrationOwner(Kind kind, String id) {
         return operatorActions(status);
     }
 
-    static List<String> operatorActions(NotificationStatus status) {
+    public static List<String> operatorActions(NotificationStatus status) {
         return Arrays.stream(OperatorActionKind.values())
                 .filter(action -> action.supports(status))
                 .map(OperatorActionKind::name)

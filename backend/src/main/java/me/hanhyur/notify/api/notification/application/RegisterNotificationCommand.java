@@ -12,6 +12,11 @@ public record RegisterNotificationCommand(
         String content,
         Instant scheduledAt
 ) {
+    String fingerprint() {
+        return RequestFingerprint.hash(customerId, channel.name(), recipient, title, content,
+                scheduledAt == null ? "" : scheduledAt.toString());
+    }
+
     @Override
     public String toString() {
         return "RegisterNotificationCommand[channel=" + channel

@@ -1,6 +1,5 @@
 package me.hanhyur.notify.api.notification.validation;
 
-import me.hanhyur.notify.api.notification.domain.Channel;
 import me.hanhyur.notify.api.notification.dto.NotificationCreateRequest;
 import org.hibernate.validator.spi.group.DefaultGroupSequenceProvider;
 
@@ -22,17 +21,11 @@ public class NotificationCreateGroupSequenceProvider
             return groups;
         }
 
-        if (request.channel() == Channel.EMAIL) {
-            groups.add(NotificationCreateRequest.EmailChecks.class);
-        }
-
-        if (request.channel() == Channel.SMS) {
-            groups.add(NotificationCreateRequest.SmsChecks.class);
-        }
-
-        if (request.channel() == Channel.KAKAOTALK) {
-            groups.add(NotificationCreateRequest.KakaoChecks.class);
-        }
+        groups.add(switch (request.channel()) {
+            case EMAIL -> NotificationCreateRequest.EmailChecks.class;
+            case SMS -> NotificationCreateRequest.SmsChecks.class;
+            case KAKAOTALK -> NotificationCreateRequest.KakaoChecks.class;
+        });
 
         return groups;
     }

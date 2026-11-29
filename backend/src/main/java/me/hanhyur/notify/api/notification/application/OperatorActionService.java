@@ -29,7 +29,7 @@ public class OperatorActionService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result execute(UUID operatorId, UUID notificationId, UUID key, OperatorActionCommand command) {
         String kind = command.kind().name();
-        String hash = RequestFingerprint.of(notificationId, command);
+        String hash = command.fingerprintFor(notificationId);
         var previous = actions.reserveOrGetExisting(operatorId, kind, key, notificationId, hash);
         if (previous.isPresent()) {
             return replay(operatorId, hash, previous.get());
