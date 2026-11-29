@@ -86,11 +86,7 @@ public final class SlowQueryMonitor {
             log.warn("slow_query queryId={} databaseRole={} elapsedMs={}",
                     alert.queryId(), alert.databaseRole(), alert.elapsed().toMillis());
             for (SlowQueryAlertSink sink : sinks) {
-                try {
-                    sink.accept(alert);
-                } catch (RuntimeException failure) {
-                    log.warn("slow_query_alert_delivery_failed queryId={}", alert.queryId());
-                }
+                notifySink(sink, alert);
             }
         } catch (BeansException unavailable) {
             log.warn("slow_query_alert_sink_unavailable queryId={}", alert.queryId());
@@ -99,6 +95,14 @@ public final class SlowQueryMonitor {
                 MDC.put("requestId", invalidRequestId);
             }
             publishing.remove();
+        }
+    }
+
+    private void notifySink(SlowQueryAlertSink sink, SlowQueryAlert alert) {
+        try {
+            sink.accept(alert);
+        } catch (RuntimeException failure) {
+            log.warn("slow_query_alert_delivery_failed queryId={}", alert.queryId());
         }
     }
 }
