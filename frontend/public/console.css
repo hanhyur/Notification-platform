@@ -1,0 +1,80 @@
+body { margin: 0; }
+.signin-page, .console-bar, .console-content, .load-screen {
+  font-family: Figtree, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color: var(--color-text-primary);
+}
+.signin-page {
+  box-sizing: border-box; width: 100%; min-height: 100svh; max-width: 90rem; margin: auto;
+  padding: clamp(1rem, 3vw, 3rem);
+  display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); align-items: stretch;
+  gap: clamp(2rem, 6vw, 6rem);
+}
+.signin-cover {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 1.6rem;
+  min-height: 36rem; display: flex; flex-direction: column; justify-content: space-between;
+  padding: clamp(1.5rem, 3.8vw, 3.75rem); color: var(--color-on-dark);
+  background-color: var(--color-on-light);
+}
+.signin-cover img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; z-index: -2; }
+.signin-cover::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--color-on-light) 79%, transparent), transparent 52%);
+}
+.cover-brand, .console-brand, .operator-tools p, .console-nav a {
+  display: inline-flex; align-items: center; gap: .55rem;
+}
+.cover-brand { align-self: flex-start; margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -.035em; }
+.cover-caption p { margin: 0; }
+.signin-cover .cover-brand, .signin-cover .cover-caption p { color: var(--color-on-dark); }
+.cover-caption .cover-title {
+  font-size: clamp(2rem, 3.8vw, 3.65rem); font-weight: 700; line-height: 1.16; letter-spacing: -.065em;
+  margin-bottom: .85rem;
+}
+.cover-caption p:last-child { font-size: clamp(.9rem, 1.2vw, 1.05rem); line-height: 1.65; }
+.signin-form {
+  align-self: center; justify-self: center; width: min(100%, 24rem);
+  margin-inline-end: clamp(0rem, 4vw, 4rem);
+}
+.signin-form header { margin-bottom: 2.25rem; }
+.signin-form h1 { font-size: clamp(2rem, 3vw, 3rem); line-height: 1.2; font-weight: 700; letter-spacing: -.07em; margin: 0 0 .8rem; }
+.signin-form header p { color: var(--color-text-secondary); line-height: 1.65; font-size: .98rem; margin: 0; }
+.signin-form form button[type=submit] { margin-top: var(--spacing-2); }
+.load-screen { min-height: 100svh; display: grid; place-content: center; }
+.console-bar, .console-content { width: 100%; box-sizing: border-box; max-width: 83rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 4rem); }
+.console-bar { display: flex; align-items: center; gap: clamp(1rem, 3vw, 3rem); min-height: 4.3rem; }
+.console-brand { color: var(--color-text-primary); text-decoration: none; white-space: nowrap; letter-spacing: -.045em; font-weight: 750; font-size: 1.1rem; }
+.console-brand svg { color: var(--color-text-teal); }
+.console-nav { display: flex; align-items: center; gap: .25rem; }
+.console-nav a {
+  min-height: 2.7rem; padding-inline: .9rem; border-radius: var(--radius-element);
+  color: var(--color-text-secondary); text-decoration: none; font-size: .9rem; font-weight: 560; white-space: nowrap;
+}
+.console-nav a:hover, .console-nav a:focus-visible { background: var(--color-background-muted); }
+.console-nav a[aria-current=page] { color: var(--color-text-teal); background: var(--color-background-teal); font-weight: 700; }
+.operator-tools { margin-inline-start: auto; display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.operator-tools p { font-size: .85rem; color: var(--color-text-secondary); margin: 0; overflow-wrap: anywhere; }
+.console-content { min-width: 0; padding-block: clamp(1.5rem, 3vw, 3rem) 4rem; }
+.status-pill {
+  display: inline-flex; align-items: center; gap: .38rem; white-space: nowrap; border-radius: var(--radius-full);
+  padding: .24rem .6rem; font-size: .78rem; font-weight: 650; line-height: 1.4;
+  color: var(--color-text-secondary); background: var(--color-background-muted);
+}
+.status-pill::before { content: ""; width: .4rem; height: .4rem; border-radius: 100%; background: currentColor; }
+.status-pill[data-state=ACCEPTED] { background: var(--color-background-green); color: var(--color-text-green); }
+.status-pill[data-state=SENDING], .status-pill[data-state=QUEUED] { background: var(--color-background-blue); color: var(--color-text-blue); }
+.status-pill[data-state=RETRY_WAIT], .status-pill[data-state=UNKNOWN] { background: var(--color-background-orange); color: var(--color-text-orange); }
+.status-pill[data-state=FAILED] { background: var(--color-background-red); color: var(--color-text-red); }
+@media (max-width: 46rem) {
+  .signin-page { display: flex; flex-direction: column; gap: 2rem; padding: 1rem 1rem 2.5rem; min-height: auto; }
+  .signin-cover { min-height: 12rem; max-height: 15rem; border-radius: 1rem; padding: 1.25rem; }
+  .signin-cover img { object-position: 50% 48%; }
+  .cover-caption .cover-title { font-size: 1.75rem; margin: 0; }
+  .cover-caption p:last-child { display: none; }
+  .signin-form { margin: 0; width: min(calc(100% - 1rem), 25rem); }
+  .signin-form header { margin-bottom: 1.5rem; }
+  .console-bar { flex-wrap: wrap; gap: .2rem .5rem; padding-block: .55rem .35rem; }
+  .console-nav { order: 3; width: 100%; gap: .25rem; }
+  .console-nav a { justify-content: center; flex: 1; padding-inline: .3rem; }
+  .operator-tools { gap: .25rem; }
+  .operator-tools p { max-width: 6rem; }
+}
