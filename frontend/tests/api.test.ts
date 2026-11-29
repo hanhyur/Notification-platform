@@ -19,7 +19,7 @@ const reply = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(body, { status, headers });
 const empty = { items: [], hasNext: false, nextCursor: null };
 
-function fixture(...responses: Response[]) {
+function fixture(...responses: (Response | Promise<Response>)[]) {
   const calls: { url: string; headers: Headers; init: RequestInit }[] = [];
   let expirations = 0;
   const client = createApi(async (input, init = {}) => {
@@ -37,13 +37,69 @@ test('login rotates the CSRF token; session cookie and fresh token accompany lat
   assert.deepEqual(await client.create(form, 'same-key'), notification);
   await client.logout();
   assert.deepEqual(calls.map(c => c.url), ['/api/v1/auth/csrf', '/api/v1/auth/login', '/api/v1/auth/csrf', '/api/v1/notifications', '/api/v1/auth/logout']);
-  assert.equal(calls[1].headers.get('X-Test-CSRF'), 'before');
-  assert.equal(calls[3].headers.get('X-Test-CSRF'), 'after');
-  assert.equal(calls[4].headers.get('X-Test-CSRF'), 'after');
-  assert.equal(calls[3].headers.get('Idempotency-Key'), 'same-key');
-  assert.deepEqual(JSON.parse(String(calls[3].init.body)), form);
-  assert.equal(calls[4].init.body, undefined);
+  const [, login, , create, logout] = calls;
+  assert.equal(login.headers.get('X-Test-CSRF'), 'before');
+  assert.equal(create.headers.get('X-Test-CSRF'), 'after');
+  assert.equal(logout.headers.get('X-Test-CSRF'), 'after');
+  assert.equal(create.headers.get('Idempotency-Key'), 'same-key');
+  assert.deepEqual(JSON.parse(String(create.init.body)), form);
+  assert.equal(logout.init.body, undefined);
   assert.ok(calls.every(c => c.init.credentials === 'same-origin' && c.init.cache === 'no-store' && !c.headers.has('X-API-Key')));
+});
+
+test('login and reads succeed when the new session token is unavailable; a later write fetches a fresh token', async () => {
+  let failTokenRequest!: () => void;
+  const pendingRefresh = new Promise<Response>((_, reject) => {
+    failTokenRequest = () => reject(new TypeError('connection lost'));
+  });
+  const { client, calls, expirations } = fixture(
+    reply(csrf('before')), reply(operator), pendingRefresh, reply(empty), reply(csrf('fresh')), reply(notification, 202),
+  );
+  const login = client.login('account', 'test-password');
+  setImmediate(failTokenRequest);
+  assert.deepEqual(await login, operator);
+  assert.equal(calls.at(-1)?.url, '/api/v1/auth/csrf');
+  assert.deepEqual(await client.notifications(), empty);
+  await new Promise<void>(resolve => setImmediate(resolve));
+
+  assert.deepEqual(await client.create(form, 'same-key'), notification);
+  assert.deepEqual(calls.map(call => call.url), [
+    '/api/v1/auth/csrf', '/api/v1/auth/login', '/api/v1/auth/csrf', '/api/v1/notifications',
+    '/api/v1/auth/csrf', '/api/v1/notifications',
+  ]);
+  const create = calls.at(-1)!;
+  assert.equal(create.headers.get('X-Test-CSRF'), 'fresh');
+  assert.equal(create.headers.get('Idempotency-Key'), 'same-key');
+  assert.equal(expirations(), 0);
+});
+
+test('a failed token lookup explains that the write was never sent', async () => {
+  const { client, calls } = fixture(reply({detail: '잠시 뒤 다시 시도해 주세요.'}, 503, {'X-Request-ID': 'csrf-request'}));
+  await assert.rejects(client.create(form, 'same-key'), (error: unknown) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 503);
+    assert.equal(error.requestId, 'csrf-request');
+    assert.match(error.message, /작업 요청을 보내지 않았습니다/);
+    return true;
+  });
+  assert.deepEqual(calls.map(call => call.url), ['/api/v1/auth/csrf']);
+});
+
+test('a delayed unauthorized response from before login keeps the new session and its token', async () => {
+  let completeOldQuery!: (response: Response) => void;
+  const oldQueryResponse = new Promise<Response>(resolve => { completeOldQuery = resolve; });
+  const { client, calls, expirations } = fixture(
+    oldQueryResponse, reply(csrf('before')), reply(operator), reply(csrf('after')), reply(notification, 202),
+  );
+  const oldQuery = client.notifications();
+  await client.login('account', 'test-password');
+  completeOldQuery(reply({}, 401));
+  await assert.rejects(oldQuery, (error: unknown) => error instanceof ApiError && error.status === 401);
+
+  await client.create(form, 'same-key');
+  assert.equal(expirations(), 0);
+  assert.equal(calls.length, 5);
+  assert.equal(calls.at(-1)?.headers.get('X-Test-CSRF'), 'after');
 });
 
 test('filters serialize status as one comma-separated value and pass opaque cursors unchanged', async () => {
