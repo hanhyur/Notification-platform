@@ -1,25 +1,9 @@
-import {useEffect, useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Table, proportional, type TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
-import type {NotificationSummary} from './api';
+import type {NotificationSummary} from '../../api';
 import {channelLabel, formatTime, StatusBadge} from './display';
-
-type Result<T> = {kind: 'loading'} | {kind: 'success'; data: T} | {kind: 'error'; error: unknown};
-
-export function useQueryResult<T>(load: (signal: AbortSignal) => Promise<T>): Result<T> {
-  const [result, setResult] = useState<{load: typeof load; outcome: Result<T>}>();
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal).then(
-      data => { if (!controller.signal.aborted) setResult({load, outcome: {kind: 'success', data}}); },
-      error => { if (!controller.signal.aborted) setResult({load, outcome: {kind: 'error', error}}); },
-    );
-    return () => controller.abort();
-  }, [load]);
-  return result?.load === load ? result.outcome : {kind: 'loading'};
-}
 
 type Row = Pick<NotificationSummary, 'notificationId' | 'customerId' | 'channel' | 'recipientMasked' | 'status' | 'createdAt'>;
 

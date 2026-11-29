@@ -3,9 +3,9 @@ import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
 import { LogIn, RadioTower } from 'lucide-react';
-import { api, ApiError } from './api';
-import { RequestFeedback } from './RequestFeedback';
-import type { OperatorSession } from './types';
+import { api, ApiError } from '../../api';
+import { RequestFeedback } from '../../shared/RequestFeedback';
+import type { OperatorSession } from '../../contracts/types';
 
 interface LoginProps {
   onLogin: (session: OperatorSession) => void;

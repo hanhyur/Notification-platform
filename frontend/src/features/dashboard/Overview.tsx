@@ -8,10 +8,11 @@ import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {ArrowUpRight, CheckCheck, Clock3, Inbox, ListPlus, RefreshCw, Timer, type LucideIcon} from 'lucide-react';
-import {api, NOTIFICATION_STATUSES, type Dashboard, type NotificationStatus} from './api';
-import {formatTime, statusLabel} from './display';
-import {NotificationResults, useQueryResult} from './NotificationResults';
-import {RequestFeedback} from './RequestFeedback';
+import {api, NOTIFICATION_STATUSES, type Dashboard, type NotificationStatus} from '../../api';
+import {formatTime, statusLabel} from '../notifications/display';
+import {NotificationResults} from '../notifications/NotificationResults';
+import {useQueryResult} from '../../shared/useQueryResult';
+import {RequestFeedback} from '../../shared/RequestFeedback';
 
 const periods = [{value: '1', label: '최근 24시간'}, {value: '7', label: '최근 7일'}, {value: '30', label: '최근 30일'}];
 const count = new Intl.NumberFormat('ko-KR');

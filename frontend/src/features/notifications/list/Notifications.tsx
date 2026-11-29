@@ -10,11 +10,12 @@ import {Selector} from '@astryxdesign/core/Selector';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {ChevronLeft, ChevronRight, Plus, Search} from 'lucide-react';
-import {api, CHANNELS, NOTIFICATION_STATUSES, type Channel, type NotificationFilters, type NotificationStatus} from './api';
-import {channelLabel, formatTime, statusLabel} from './display';
-import {NotificationResults, useQueryResult} from './NotificationResults';
-import {RequestFeedback} from './RequestFeedback';
-import {codePointLength, CUSTOMER_ID_MAX_LENGTH} from './text-validation';
+import {api, CHANNELS, NOTIFICATION_STATUSES, type Channel, type NotificationFilters, type NotificationStatus} from '../../../api';
+import {channelLabel, formatTime, statusLabel} from '../display';
+import {NotificationResults} from '../NotificationResults';
+import {useQueryResult} from '../../../shared/useQueryResult';
+import {RequestFeedback} from '../../../shared/RequestFeedback';
+import {codePointLength, CUSTOMER_ID_MAX_LENGTH} from '../../../shared/text-validation';
 
 const openStatuses = NOTIFICATION_STATUSES.filter(status => status !== 'ACCEPTED' && status !== 'FAILED');
 const periods = [
@@ -32,8 +33,8 @@ type FiltersForm = {
 type Range = {from: string; to: string};
 const emptyForm: FiltersForm = {view: 'HISTORY', customerId: '', channel: '', statuses: [], period: 'default', startDate: '', endDate: ''};
 
-function readLink() {
-  const params = new URLSearchParams(window.location.hash.split('?')[1]);
+function readLink(search: string) {
+  const params = new URLSearchParams(search);
   const view = params.get('view') === 'OPEN' ? 'OPEN' : 'HISTORY';
   const statuses = (view === 'OPEN' ? openStatuses : NOTIFICATION_STATUSES)
     .filter(status => (params.get('status') ?? '').split(',').includes(status));
@@ -73,8 +74,8 @@ function toFilters(form: FiltersForm, dashboardWindow?: Range): NotificationFilt
   return {...filters, from: new Date(from).toISOString(), to: new Date(to).toISOString()};
 }
 
-export default function Notifications() {
-  const [link] = useState(readLink);
+export default function Notifications({search}: {search: string}) {
+  const [link] = useState(() => readLink(search));
   const [form, setForm] = useState(link.form);
   const [filters, setFilters] = useState(() => toFilters(link.form, link.range));
   const [cursors, setCursors] = useState<(string | null)[]>([null]);

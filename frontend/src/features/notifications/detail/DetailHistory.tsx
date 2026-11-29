@@ -6,9 +6,9 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
-import { api, type DeliveryAttempt, type OperatorAction, type Page, type PageParams } from './api';
-import { formatTime, statusLabel } from './display';
-import { RequestFeedback } from './RequestFeedback';
+import { api, type DeliveryAttempt, type OperatorAction, type Page, type PageParams } from '../../../api';
+import { formatTime, statusLabel } from '../display';
+import { RequestFeedback } from '../../../shared/RequestFeedback';
 
 const attemptStatus = { STARTED: '시도 시작', ACCEPTED: '공급자 접수', REJECTED: '접수 거절', UNKNOWN: '결과 불명' };
 const failureCategory = {

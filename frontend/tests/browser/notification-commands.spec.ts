@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import type { CreateNotification, NotificationDetail } from '../../src/types';
+import type { CreateNotification, NotificationDetail } from '../../src/contracts/types';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: 'America/Los_Angeles' });
 

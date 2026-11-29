@@ -7,11 +7,11 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { Text } from '@astryxdesign/core/Text';
-import { api, ApiError, type NotificationDetail } from './api';
-import { channelLabel, formatTime, StatusBadge } from './display';
+import { api, ApiError, type NotificationDetail } from '../../../api';
+import { channelLabel, formatTime, StatusBadge } from '../display';
 import DetailActions from './DetailActions';
 import DetailHistory from './DetailHistory';
-import { RequestFeedback } from './RequestFeedback';
+import { RequestFeedback } from '../../../shared/RequestFeedback';
 
 function NotificationDetails({ detail }: { detail: NotificationDetail }) {
   return (
