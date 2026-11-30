@@ -13,7 +13,7 @@ public interface OperatorNotificationHistory {
 
     boolean notificationExists(UUID notificationId);
 
-    List<Attempt> attempts(UUID notificationId, Integer beforeAttemptNo, UUID beforeId, int limit);
+    List<Attempt> attempts(UUID notificationId, Integer beforeAttemptNo, int limit);
 
     List<Action> actions(UUID notificationId, Instant beforeCreatedAt, UUID beforeId, int limit);
 

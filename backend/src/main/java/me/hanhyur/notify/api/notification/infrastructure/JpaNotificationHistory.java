@@ -6,10 +6,13 @@ import me.hanhyur.notify.api.notification.application.IntegrationNotificationDet
 import me.hanhyur.notify.api.notification.application.OperatorNotificationHistory;
 import me.hanhyur.notify.api.notification.application.RegistrationOwner;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.ScrollPosition;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,10 +21,17 @@ class JpaNotificationHistory implements IntegrationNotificationDetails, Operator
 
     private final EntityManager entityManager;
     private final OutboxEventQueries outbox;
+    private final NotificationQueries notifications;
+    private final DeliveryAttemptQueries attempts;
+    private final OperatorActionQueries actions;
 
-    JpaNotificationHistory(EntityManager entityManager, OutboxEventQueries outbox) {
+    JpaNotificationHistory(EntityManager entityManager, OutboxEventQueries outbox, NotificationQueries notifications,
+                           DeliveryAttemptQueries attempts, OperatorActionQueries actions) {
         this.entityManager = entityManager;
         this.outbox = outbox;
+        this.notifications = notifications;
+        this.attempts = attempts;
+        this.actions = actions;
     }
 
     @Override
@@ -50,39 +60,23 @@ class JpaNotificationHistory implements IntegrationNotificationDetails, Operator
 
     @Override
     public boolean notificationExists(UUID notificationId) {
-        var builder = entityManager.getCriteriaBuilder();
-        var query = builder.createQuery(UUID.class);
-        var id = query.from(NotificationJpaEntity.class).<UUID>get("notificationId");
-        query.select(id).where(builder.equal(id, notificationId));
-        return !entityManager.createQuery(query).getResultList().isEmpty();
+        return notifications.existsByNotificationId(notificationId);
     }
 
     @Override
-    public List<Attempt> attempts(UUID notificationId, Integer beforeAttemptNo, UUID beforeId, int limit) {
-        return historyRows(NotificationDeliveryAttemptJpaEntity.class, notificationId, "attemptNo", beforeAttemptNo,
-                "attemptId", beforeId, limit).stream().map(NotificationDeliveryAttemptJpaEntity::toAttempt).toList();
+    public List<Attempt> attempts(UUID notificationId, Integer beforeAttemptNo, int limit) {
+        Limit pageSize = Limit.of(limit);
+        var rows = beforeAttemptNo == null
+                ? attempts.findByNotificationIdOrderByAttemptNoDesc(notificationId, pageSize)
+                : attempts.findByNotificationIdAndAttemptNoLessThanOrderByAttemptNoDesc(notificationId, beforeAttemptNo, pageSize);
+        return rows.stream().map(NotificationDeliveryAttemptJpaEntity::toAttempt).toList();
     }
 
     @Override
     public List<Action> actions(UUID notificationId, Instant beforeCreatedAt, UUID beforeId, int limit) {
-        return historyRows(NotificationOperatorActionJpaEntity.class, notificationId, "createdAt", beforeCreatedAt,
-                "id", beforeId, limit).stream().map(NotificationOperatorActionJpaEntity::toAction).toList();
-    }
-
-    private <T, K extends Comparable<? super K>> List<T> historyRows(Class<T> entityType, UUID notificationId,
-            String orderField, K beforeOrder, String idField, UUID beforeId, int limit) {
-        var builder = entityManager.getCriteriaBuilder();
-        var query = builder.createQuery(entityType);
-        var row = query.from(entityType);
-        var order = row.<K>get(orderField);
-        var id = row.<UUID>get(idField);
-        var condition = builder.equal(row.get("notificationId"), notificationId);
-        if (beforeOrder != null) {
-            var earlier = builder.or(builder.lessThan(order, beforeOrder),
-                    builder.and(builder.equal(order, beforeOrder), builder.lessThan(id, beforeId)));
-            condition = builder.and(condition, earlier);
-        }
-        query.select(row).where(condition).orderBy(builder.desc(order), builder.desc(id));
-        return entityManager.createQuery(query).setMaxResults(limit).getResultList();
+        var after = beforeCreatedAt == null ? ScrollPosition.keyset()
+                : ScrollPosition.forward(Map.of("createdAt", beforeCreatedAt, "id", beforeId));
+        return actions.findByNotificationIdOrderByCreatedAtDescIdDesc(notificationId, after, Limit.of(limit))
+                .map(NotificationOperatorActionJpaEntity::toAction).getContent();
     }
 }
