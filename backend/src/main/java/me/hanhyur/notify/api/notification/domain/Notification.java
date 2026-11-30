@@ -19,6 +19,11 @@ public record Notification(
         int retryCount,
         long version
 ) {
+    public boolean isSending(NotificationOutboxEvent event) {
+        return status == NotificationStatus.SENDING && currentDispatchId.equals(event.dispatchId())
+                && generation == event.generation();
+    }
+
     @Override
     public String toString() {
         return "Notification[notificationId=" + notificationId

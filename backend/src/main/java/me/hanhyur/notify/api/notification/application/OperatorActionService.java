@@ -1,6 +1,7 @@
 package me.hanhyur.notify.api.notification.application;
 
 import me.hanhyur.notify.api.common.exception.OperatorActionException;
+import me.hanhyur.notify.api.notification.domain.NotificationTransition;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,31 +30,30 @@ public class OperatorActionService {
     public Result execute(UUID operatorId, UUID notificationId, UUID key, OperatorActionCommand command) {
         String kind = command.kind().name();
         String hash = RequestFingerprint.of(notificationId, command);
-        var previous = actions.reserve(operatorId, kind, key, notificationId, hash);
+        var previous = actions.reserveOrGetExisting(operatorId, kind, key, notificationId, hash);
         if (previous.isPresent()) {
             return replay(operatorId, hash, previous.get());
         }
 
         var notification = actions.lock(notificationId).orElseThrow(OperatorActionException::notFound);
-        var resultingStatus = command.resultingStatus(notification);
+        command.requireApplicable(notification);
         command.validateAuditText(notification);
 
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-        Instant at = now.isBefore(notification.updatedAt()) ? notification.updatedAt() : now;
-        boolean retry = command.kind() == OperatorActionCommand.Kind.RETRY;
-        if (retry) {
-            actions.retry(notificationId, UUID.randomUUID(), at);
-        } else {
-            actions.resolve(notificationId, resultingStatus, at);
+        Instant at = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        switch (command.kind()) {
+            case RETRY -> {
+                var change = NotificationTransition.retryManually(notification, at);
+                var audit = OperatorActionRecord.forRetry(operatorId, notification, change, command.note());
+                actions.apply(notificationId, change, audit);
+            }
+            case RESOLVE_UNKNOWN -> {
+                var change = NotificationTransition.resolveUnknown(notification, command.resolution(), at);
+                var audit = OperatorActionRecord.forResolution(operatorId, notification, change,
+                        command.resolution(), command.note());
+                actions.apply(notificationId, change, audit);
+            }
         }
-
-        var detail = currentDetail(notificationId, operatorId);
-        var audit = new OperatorNotificationHistory.Action(UUID.randomUUID(), operatorId, kind,
-                retry ? command.note() : null, retry ? null : command.note(),
-                retry ? null : command.resolution().name(), notification.status(), detail.status(), detail.generation(), at);
-        actions.record(notificationId, audit);
-
-        return new Result(detail, false);
+        return new Result(currentDetail(notificationId, operatorId), false);
     }
 
     private Result replay(UUID operatorId, String requestHash, OperatorActionStore.Receipt receipt) {

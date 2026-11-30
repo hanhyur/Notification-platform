@@ -30,14 +30,14 @@ class OperatorActionServiceTest {
     void aRepeatedCommandReadsTheCurrentDetailWithoutLockingOrChangingTheNotification() {
         String hash = RequestFingerprint.of(notification, retry);
         var receipt = new OperatorActionStore.Receipt(hash, notification);
-        when(store.reserve(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
+        when(store.reserveOrGetExisting(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
         var current = mock(IntegrationNotificationDetail.class);
         when(history.detail(notification, operator)).thenReturn(Optional.of(current));
 
         var result = service.execute(operator, notification, key, retry);
 
         assertThat(result).isEqualTo(new OperatorActionService.Result(current, true));
-        verify(store).reserve(operator, "RETRY", key, notification, hash);
+        verify(store).reserveOrGetExisting(operator, "RETRY", key, notification, hash);
         verifyNoMoreInteractions(store);
     }
 
@@ -46,12 +46,12 @@ class OperatorActionServiceTest {
         String hash = RequestFingerprint.of(notification, retry);
         var original = OperatorActionCommand.retry(7, retry.note());
         var receipt = new OperatorActionStore.Receipt(RequestFingerprint.of(notification, original), notification);
-        when(store.reserve(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
+        when(store.reserveOrGetExisting(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
 
         assertThatThrownBy(() -> service.execute(operator, notification, key, retry))
                 .isInstanceOfSatisfying(OperatorActionException.class,
                         e -> assertThat(e.code()).isEqualTo(ErrorCode.STATE_OR_VERSION_CONFLICT));
-        verify(store).reserve(operator, "RETRY", key, notification, hash);
+        verify(store).reserveOrGetExisting(operator, "RETRY", key, notification, hash);
         verifyNoMoreInteractions(store);
         verifyNoInteractions(history);
     }

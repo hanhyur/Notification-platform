@@ -18,6 +18,10 @@ public record DeliveryDecision(NotificationStatus status, Failure failure, Durat
         Failure(String summary) {
             this.summary = summary;
         }
+
+        public String summary() {
+            return summary;
+        }
     }
 
     public static DeliveryDecision decide(ProviderResult.Outcome outcome, int retryCount) {
@@ -53,11 +57,11 @@ public record DeliveryDecision(NotificationStatus status, Failure failure, Durat
         };
     }
 
-    public String attemptStatus() {
+    public AttemptStatus attemptStatus() {
         if (failure == null) {
-            return "ACCEPTED";
+            return AttemptStatus.ACCEPTED;
         }
-        return failure == Failure.AMBIGUOUS ? "UNKNOWN" : "REJECTED";
+        return failure == Failure.AMBIGUOUS ? AttemptStatus.UNKNOWN : AttemptStatus.REJECTED;
     }
 
     public String errorCode() {

@@ -6,7 +6,6 @@ import me.hanhyur.notify.api.notification.domain.NotificationDispatchClaimReposi
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 import me.hanhyur.notify.api.notification.domain.NotificationProvider;
 import me.hanhyur.notify.api.notification.domain.NotificationRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationStatus;
 import me.hanhyur.notify.api.notification.domain.ProviderResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,9 +50,7 @@ public class NotificationDeliveryService {
         }
 
         var current = notifications.findById(event.notificationId())
-                .filter(notification -> notification.status() == NotificationStatus.SENDING
-                        && notification.currentDispatchId().equals(event.dispatchId())
-                        && notification.generation() == event.generation());
+                .filter(notification -> notification.isSending(event));
         if (current.isEmpty()) {
             return;
         }

@@ -1,7 +1,9 @@
 package me.hanhyur.notify.api.notification.application;
 
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
+import me.hanhyur.notify.api.notification.domain.OperatorActionKind;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,10 +33,9 @@ public record RegistrationOwner(Kind kind, String id) {
     }
 
     static List<String> operatorActions(NotificationStatus status) {
-        return switch (status) {
-            case FAILED -> List.of("RETRY");
-            case UNKNOWN -> List.of("RESOLVE_UNKNOWN");
-            default -> List.of();
-        };
+        return Arrays.stream(OperatorActionKind.values())
+                .filter(action -> action.supports(status))
+                .map(OperatorActionKind::name)
+                .toList();
     }
 }

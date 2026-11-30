@@ -3,14 +3,13 @@ package me.hanhyur.notify.api.notification.infrastructure;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import me.hanhyur.notify.api.notification.application.OperatorActionStore;
-import me.hanhyur.notify.api.notification.application.OperatorNotificationHistory;
+import me.hanhyur.notify.api.notification.application.OperatorActionRecord;
 import me.hanhyur.notify.api.notification.domain.Notification;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationStatus;
+import me.hanhyur.notify.api.notification.domain.NotificationTransition;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Repository;
 
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,8 +25,8 @@ class JpaOperatorActionStore implements OperatorActionStore {
     }
 
     @Override
-    public Optional<Receipt> reserve(UUID operatorId, String commandType, UUID key, UUID notificationId,
-                                     String requestHash) {
+    public Optional<Receipt> reserveOrGetExisting(UUID operatorId, String commandType, UUID key, UUID notificationId,
+                                                 String requestHash) {
         int inserted = entityManager.createNativeQuery("""
                         INSERT INTO operator_action_requests
                             (operator_id, command_type, idempotency_key, notification_id, request_hash)
@@ -59,19 +58,10 @@ class JpaOperatorActionStore implements OperatorActionStore {
     }
 
     @Override
-    public void retry(UUID notificationId, UUID newDispatchId, Instant at) {
+    public void apply(UUID notificationId, NotificationTransition transition, OperatorActionRecord audit) {
         var notification = entityManager.getReference(NotificationJpaEntity.class, notificationId);
-        outbox.insert(notification.retryManually(newDispatchId, at));
-    }
-
-    @Override
-    public void resolve(UUID notificationId, NotificationStatus resultingStatus, Instant at) {
-        var notification = entityManager.getReference(NotificationJpaEntity.class, notificationId);
-        notification.resolveUnknown(resultingStatus, at);
-    }
-
-    @Override
-    public void record(UUID notificationId, OperatorNotificationHistory.Action action) {
-        entityManager.persist(new NotificationOperatorActionJpaEntity(notificationId, action));
+        notification.apply(transition);
+        transition.nextDispatch().ifPresent(outbox::insert);
+        entityManager.persist(new NotificationOperatorActionJpaEntity(notificationId, audit));
     }
 }

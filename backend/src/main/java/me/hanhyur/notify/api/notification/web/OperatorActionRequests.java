@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import me.hanhyur.notify.api.notification.application.OperatorActionCommand;
+import me.hanhyur.notify.api.notification.domain.OperatorResolution;
 import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import org.hibernate.validator.constraints.CodePointLength;
 import tools.jackson.databind.JsonNode;
@@ -36,17 +37,17 @@ final class OperatorActionRequests {
     }
 
     record Resolve(@NotNull @PositiveOrZero BigInteger expectedVersion,
-                   @NotNull OperatorActionCommand.Resolution resolution,
+                   @NotNull OperatorResolution resolution,
                    @NotBlank @CodePointLength(min = 20, max = 1000) String evidence) {
 
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         static Resolve fromJson(JsonNode body) {
             requireFields(body, Set.of("expectedVersion", "resolution", "evidence"));
             String value = text(body, "resolution");
-            OperatorActionCommand.Resolution outcome = switch (value) {
+            OperatorResolution outcome = switch (value) {
                 case null -> null;
-                case "ACCEPTED" -> OperatorActionCommand.Resolution.ACCEPTED;
-                case "NOT_SENT" -> OperatorActionCommand.Resolution.NOT_SENT;
+                case "ACCEPTED" -> OperatorResolution.ACCEPTED;
+                case "NOT_SENT" -> OperatorResolution.NOT_SENT;
                 default -> throw new IllegalArgumentException("지원하지 않는 결과 정리 값입니다.");
             };
             return new Resolve(version(body), outcome, text(body, "evidence"));
