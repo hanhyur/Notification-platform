@@ -7,8 +7,8 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { Text } from '@astryxdesign/core/Text';
-import { api, ApiError, createCommandKey, type AllowedAction, type NotificationDetail, type Resolution } from './api';
-import { fieldStatus, RequestFeedback } from './RequestFeedback';
+import { api, ApiError, createCommandKey, type AllowedAction, type NotificationDetail, type Resolution } from '../../../api';
+import { fieldStatus, RequestFeedback } from '../../../shared/RequestFeedback';
 
 const actionLabel = { RETRY: '재시도 요청', RESOLVE_UNKNOWN: '결과 정리' };
 const resolutions = [
@@ -33,6 +33,8 @@ export default function DetailActions({ detail, onSuccess, onConflict }: Props) 
   const mounted = useRef(false);
   const commandKey = useRef(createCommandKey());
   const retry = action === 'RETRY';
+  const minLength = retry ? 10 : 20;
+  const maxLength = retry ? 500 : 1000;
 
   useEffect(() => {
     mounted.current = true;
@@ -44,9 +46,8 @@ export default function DetailActions({ detail, onSuccess, onConflict }: Props) 
     if (busy.current || !action || !detail.allowedActions.includes(action)) return;
     setError(undefined);
     const length = Array.from(note.trim()).length;
-    const [min, max] = retry ? [10, 500] : [20, 1000];
     const problems = {
-      note: length < min || length > max ? `${min}~${max}자로 입력하세요.` : undefined,
+      note: length < minLength || length > maxLength ? `${minLength}~${maxLength}자로 입력하세요.` : undefined,
       resolution: !retry && !resolution ? '확인한 결과를 선택하세요.' : undefined,
     };
     setFields(problems);
@@ -106,7 +107,7 @@ export default function DetailActions({ detail, onSuccess, onConflict }: Props) 
                 onChange={value => { if (value === 'ACCEPTED' || value === 'NOT_SENT') setResolution(value); }}
                 isRequired isDisabled={pending} status={fieldStatus(fields.resolution)} />}
               <TextArea label={retry ? '재시도 사유' : '확인 근거'} value={note} onChange={setNote}
-                description={`${retry ? '10~500' : '20~1,000'}자. 수신 주소, 알림 본문과 인증 정보는 기록에서 제외하세요.`}
+                description={`${minLength}~${maxLength.toLocaleString('ko-KR')}자. 수신 주소, 알림 본문과 인증 정보는 기록에서 제외하세요.`}
                 isRequired isDisabled={pending} status={fieldStatus(fields.note)} />
               {error ? <RequestFeedback error={error} title="운영 조치 결과를 확인하지 못했습니다." /> : null}
               <HStack gap={2} hAlign="end" wrap="wrap">

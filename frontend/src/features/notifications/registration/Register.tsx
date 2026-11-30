@@ -10,10 +10,10 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api, ApiError, CHANNELS, createCommandKey, type Channel, type CreateNotification } from './api';
-import { channelLabel } from './display';
-import { RequestFeedback, fieldStatus } from './RequestFeedback';
-import { codePointLength, CUSTOMER_ID_MAX_LENGTH } from './text-validation';
+import { api, ApiError, CHANNELS, createCommandKey, type Channel, type CreateNotification } from '../../../api';
+import { channelLabel } from '../display';
+import { RequestFeedback, fieldStatus } from '../../../shared/RequestFeedback';
+import { codePointLength, CUSTOMER_ID_MAX_LENGTH } from '../../../shared/text-validation';
 
 const recipients = {
   EMAIL: { label: '수신 이메일', type: 'email', description: '알림을 받을 이메일 주소를 입력하세요.' },

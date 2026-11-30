@@ -5,7 +5,7 @@ import korean from '@astryxdesign/core/locales/ko-KR.generated.js';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import { themes } from './astryx-themes.js';
-import App from './App';
+import App from './app/App';
 
 createRoot(document.getElementById('root')!).render(
   <InternationalizationProvider locale="ko-KR" messages={{ 'ko-KR': korean }}>

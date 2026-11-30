@@ -1,4 +1,4 @@
-import type { Channel, NotificationStatus } from './types';
+import type { Channel, NotificationStatus } from '../../contracts/types';
 
 const channels: Record<Channel, string> = { EMAIL: '이메일', SMS: '문자', KAKAOTALK: '카카오톡' };
 const statuses: Record<NotificationStatus, string> = {

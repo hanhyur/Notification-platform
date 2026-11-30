@@ -1,6 +1,6 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { ApiError } from './api';
+import { ApiError } from './http/client';
 
 export function fieldStatus(message?: string) {
   return message ? { type: 'error' as const, message } : undefined;
