@@ -1,6 +1,6 @@
 package me.hanhyur.notify.api.notification.config;
 
-import me.hanhyur.notify.api.notification.application.RegistrationEvents;
+import me.hanhyur.notify.api.notification.registration.RegistrationEvents;
 import me.hanhyur.notify.api.notification.domain.NotificationFactory;
 import me.hanhyur.notify.api.notification.domain.NotificationSchedulePolicy;
 import org.springframework.context.ApplicationEventPublisher;

@@ -1,9 +1,9 @@
 package me.hanhyur.notify.api.notification.config;
 
-import me.hanhyur.notify.api.notification.domain.NotificationDispatchClaimRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationDeliveryResultRepository;
+import me.hanhyur.notify.api.notification.delivery.NotificationDispatchClaimRepository;
+import me.hanhyur.notify.api.notification.delivery.NotificationDeliveryResultRepository;
 import me.hanhyur.notify.api.notification.domain.NotificationRepository;
-import me.hanhyur.notify.api.notification.infrastructure.KafkaDispatchListener;
+import me.hanhyur.notify.api.notification.messaging.kafka.KafkaDispatchListener;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;

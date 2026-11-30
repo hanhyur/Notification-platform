@@ -1,8 +1,8 @@
 package me.hanhyur.notify.api.notification.integration;
 
-import me.hanhyur.notify.api.notification.domain.NotificationDeliveryResultRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationDispatchClaimRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationOutboxPublicationRepository;
+import me.hanhyur.notify.api.notification.delivery.NotificationDeliveryResultRepository;
+import me.hanhyur.notify.api.notification.delivery.NotificationDispatchClaimRepository;
+import me.hanhyur.notify.api.notification.outbox.NotificationOutboxPublicationRepository;
 import me.hanhyur.notify.api.notification.domain.ProviderResult;
 import me.hanhyur.notify.api.support.PostgresTestConfiguration;
 import org.junit.jupiter.api.AfterAll;

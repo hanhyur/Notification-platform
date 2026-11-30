@@ -1,9 +1,9 @@
 package me.hanhyur.notify.api.notification.config;
 
-import me.hanhyur.notify.api.notification.application.NotificationOutboxPublicationService;
-import me.hanhyur.notify.api.notification.domain.NotificationOutboxPublicationRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationOutboxPublisher;
-import me.hanhyur.notify.api.notification.infrastructure.KafkaOutboxPublisher;
+import me.hanhyur.notify.api.notification.outbox.NotificationOutboxPublicationService;
+import me.hanhyur.notify.api.notification.outbox.NotificationOutboxPublicationRepository;
+import me.hanhyur.notify.api.notification.outbox.NotificationOutboxPublisher;
+import me.hanhyur.notify.api.notification.messaging.kafka.KafkaOutboxPublisher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

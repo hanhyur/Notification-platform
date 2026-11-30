@@ -1,13 +1,13 @@
 package me.hanhyur.notify.api.notification.config;
 
-import me.hanhyur.notify.api.notification.application.NotificationDeliveryService;
-import me.hanhyur.notify.api.notification.domain.NotificationDeliveryResultRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationDispatchClaimRepository;
-import me.hanhyur.notify.api.notification.domain.NotificationProvider;
+import me.hanhyur.notify.api.notification.delivery.NotificationDeliveryService;
+import me.hanhyur.notify.api.notification.delivery.NotificationDeliveryResultRepository;
+import me.hanhyur.notify.api.notification.delivery.NotificationDispatchClaimRepository;
+import me.hanhyur.notify.api.notification.delivery.NotificationProvider;
 import me.hanhyur.notify.api.notification.domain.NotificationRepository;
-import me.hanhyur.notify.api.notification.infrastructure.DispatchWorkerPool;
-import me.hanhyur.notify.api.notification.infrastructure.KafkaDispatchListener;
-import me.hanhyur.notify.api.notification.infrastructure.SandboxHttpNotificationProvider;
+import me.hanhyur.notify.api.notification.delivery.worker.DispatchWorkerPool;
+import me.hanhyur.notify.api.notification.messaging.kafka.KafkaDispatchListener;
+import me.hanhyur.notify.api.notification.delivery.provider.SandboxHttpNotificationProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
