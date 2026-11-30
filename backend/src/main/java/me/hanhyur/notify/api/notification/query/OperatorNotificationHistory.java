@@ -4,12 +4,9 @@ import me.hanhyur.notify.api.notification.domain.NotificationStatus;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-public interface OperatorNotificationHistory {
-
-    Optional<NotificationDetail> detail(UUID notificationId, UUID operatorId);
+public interface OperatorNotificationHistory extends OperatorNotificationDetails {
 
     boolean notificationExists(UUID notificationId);
 
