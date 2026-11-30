@@ -44,7 +44,7 @@ public class KafkaOutboxPublisher implements NotificationOutboxPublisher {
     }
 
     private ProducerRecord<String, String> toRecord(NotificationOutboxEvent event) {
-        String value = json.writeValueAsString(event);
+        String value = json.writeValueAsString(DispatchRequestedV1.from(event));
 
         return new ProducerRecord<>(topic, event.notificationId().toString(), value);
     }

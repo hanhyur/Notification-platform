@@ -30,6 +30,19 @@ class KafkaDispatchListenerTest {
     private final KafkaDispatchListener listener = new KafkaDispatchListener(json, delivery, clock, Runnable::run);
 
     @Test
+    void readsThePersistedV1JsonContract() {
+        String payload = """
+                {"eventId":"00000000-0000-0000-0000-000000000001",
+                 "notificationId":"00000000-0000-0000-0000-000000000002",
+                 "dispatchId":"00000000-0000-0000-0000-000000000003",
+                 "generation":2,"occurredAt":"2026-11-19T09:30:00Z","availableAt":"2026-11-19T09:30:00Z"}
+                """;
+        var event = new NotificationOutboxEvent(new UUID(0, 1), new UUID(0, 2), new UUID(0, 3), 2, NOW, NOW);
+        listener.receive(record(event.notificationId().toString(), payload));
+        verify(delivery).deliver(event, NOW);
+    }
+
+    @Test
     void dispatchesAnEventDueNow() {
         NotificationOutboxEvent event = eventDueAt(NOW);
 
