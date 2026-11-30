@@ -63,7 +63,7 @@ test('등록한 고객 ID의 공백과 유니코드 문자를 그대로 검색�
   await expect(page.getByRole('link').filter({ hasText: '😀' })).toBeVisible();
 });
 
-test('서울 예약 시각을 UTC로 보내고 응답이 끊기면 같은 등록 키와 본문으로 다시 확인한다', async ({ page }) => {
+test('서울 예약 등록 응답이 끊기고 재요청 토큰이 거절돼도 같은 키와 본문으로 결과를 확인한다', async ({ page }) => {
   const day = 24 * 60 * 60 * 1000;
   const date = new Date(Date.now() + 2 * day).toISOString().slice(0, 10);
   const scheduledAt = date + 'T01:30:00.000Z';
@@ -73,6 +73,7 @@ test('서울 예약 시각을 UTC로 보내고 응답이 끊기면 같은 등록
     const request = route.request();
     writes.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() });
     if (writes.length === 1) return route.abort('failed');
+    if (writes.length === 2) return route.fulfill({ status: 403, json: { detail: '보안 토큰을 다시 확인해 주세요.' } });
     return route.fulfill({ status: 202, json: record });
   });
   await page.route('**/api/v1/notifications/' + record.notificationId, route => route.fulfill({ json: record }));
@@ -92,11 +93,22 @@ test('서울 예약 시각을 UTC로 보내고 응답이 끊기면 같은 등록
 
   await page.clock.setFixedTime(new Date(Date.parse(scheduledAt) + day));
   await submit.click();
-  await expect(page.getByRole('heading', { name: '알림 상세' })).toBeVisible();
+  await expect(page.getByText('보안 토큰을 다시 확인해 주세요.', { exact: false })).toBeVisible();
+
+  const title = page.getByRole('textbox', { name: '제목' });
+  await title.fill('다른 예약');
+  await submit.click();
+  await expect(page.getByText('현재보다 늦고 30일 이내인 서울 시각을 선택하세요.')).toBeVisible();
   expect(writes).toHaveLength(2);
+
+  await title.fill(record.title);
+  await submit.click();
+  await expect(page.getByRole('heading', { name: '알림 상세' })).toBeVisible();
   expect(writes[0].key).toBeTruthy();
   expect(writes[0].body.scheduledAt).toBe(scheduledAt);
+  expect(writes).toHaveLength(3);
   expect(writes[1]).toEqual(writes[0]);
+  expect(writes[2]).toEqual(writes[0]);
   await expect(page.getByText(record.recipientMasked)).toBeVisible();
   await expect(page.getByText('+821000000000')).toHaveCount(0);
 });
