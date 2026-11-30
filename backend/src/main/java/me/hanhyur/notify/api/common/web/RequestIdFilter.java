@@ -45,22 +45,27 @@ public final class RequestIdFilter extends OncePerRequestFilter {
 
         try {
             log.info("http_request_started method={}", method);
-            boolean returned = false;
-            try {
-                filterChain.doFilter(request, response);
-                returned = true;
-            } finally {
-                int status = returned || response.isCommitted()
-                        ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
-                boolean controllerMatched = request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
-                        instanceof HandlerMethod;
-                Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
-                log.info("http_request_completed method={} route={} status={} durationMs={}", method,
-                        routeTemplate(controllerMatched, pattern), status,
-                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
-            }
+            runAndLogCompletion(request, response, filterChain, method, startedAt);
         } finally {
             MDC.remove(MDC_KEY);
+        }
+    }
+
+    private void runAndLogCompletion(HttpServletRequest request, HttpServletResponse response,
+                                     FilterChain chain, String method, long startedAt) throws IOException, ServletException {
+        boolean returned = false;
+        try {
+            chain.doFilter(request, response);
+            returned = true;
+        } finally {
+            int status = returned || response.isCommitted()
+                    ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+            boolean controllerMatched = request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+                    instanceof HandlerMethod;
+            Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+            log.info("http_request_completed method={} route={} status={} durationMs={}", method,
+                    routeTemplate(controllerMatched, pattern), status,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
         }
     }
 
