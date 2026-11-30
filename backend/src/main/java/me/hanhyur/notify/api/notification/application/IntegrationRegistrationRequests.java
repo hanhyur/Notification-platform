@@ -5,7 +5,7 @@ import java.util.UUID;
 
 public interface IntegrationRegistrationRequests {
 
-    Optional<Receipt> reserve(RegistrationOwner owner, UUID key, String requestHash);
+    Optional<Receipt> reserveOrGetExisting(RegistrationOwner owner, UUID key, String requestHash);
 
     void complete(RegistrationOwner owner, UUID key, UUID notificationId);
 

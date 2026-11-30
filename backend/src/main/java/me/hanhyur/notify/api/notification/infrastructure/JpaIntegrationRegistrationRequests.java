@@ -18,7 +18,7 @@ class JpaIntegrationRegistrationRequests implements IntegrationRegistrationReque
     }
 
     @Override
-    public Optional<Receipt> reserve(RegistrationOwner owner, UUID key, String requestHash) {
+    public Optional<Receipt> reserveOrGetExisting(RegistrationOwner owner, UUID key, String requestHash) {
         int inserted = entityManager.createNativeQuery("""
                         INSERT INTO integration_registration_requests (owner_type, client_id, idempotency_key, request_hash)
                         VALUES (:ownerType, :ownerId, :key, :requestHash)

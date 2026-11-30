@@ -17,9 +17,9 @@ final class OperatorAuditInput {
     private static final Pattern CREDENTIAL = Pattern.compile(
             "(?i)\\b(?:bearer\\s+\\S+|(?:x-api-key|api[_-]?key|authorization|x-csrf-token|token|password|session)\\s*[:=]\\s*\\S+)");
 
-    private final IntegrationClientAccess.Settings integration;
+    private final IntegrationClientSettings integration;
 
-    OperatorAuditInput(IntegrationClientAccess.Settings integration) {
+    OperatorAuditInput(IntegrationClientSettings integration) {
         this.integration = integration;
     }
 

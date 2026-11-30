@@ -35,9 +35,9 @@ class IntegrationRegistrationServiceTest {
     @Test
     void replaysTheCurrentAcceptedDetailWithoutRegisteringAnExpiredScheduleAgain() {
         var command = command("주문 확인");
-        String hash = RequestFingerprint.of(command);
+        String hash = command.fingerprint();
         var previous = new IntegrationRegistrationRequests.Receipt(hash, notificationId);
-        when(requests.reserve(CLIENT_OWNER, key, hash)).thenReturn(Optional.of(previous));
+        when(requests.reserveOrGetExisting(CLIENT_OWNER, key, hash)).thenReturn(Optional.of(previous));
         Instant acceptedAt = SCHEDULED_AT.plusSeconds(2);
         var notification = new Notification(notificationId, UUID.randomUUID(), command.customerId(), command.channel(),
                 command.recipient(), command.title(), command.content(), NotificationStatus.ACCEPTED,
@@ -48,7 +48,7 @@ class IntegrationRegistrationServiceTest {
         var result = service.register(CLIENT, key, command);
 
         assertEquals(new IntegrationRegistrationResult(current, true), result);
-        verify(requests).reserve(CLIENT_OWNER, key, hash);
+        verify(requests).reserveOrGetExisting(CLIENT_OWNER, key, hash);
         verifyNoMoreInteractions(requests);
         verifyNoInteractions(registration);
     }
@@ -57,14 +57,14 @@ class IntegrationRegistrationServiceTest {
     void rejectsConflictingContentWithoutLoadingOrRegisteringANotification() {
         var original = command("주문 확인");
         var changed = command("주문 취소");
-        String changedHash = RequestFingerprint.of(changed);
-        var previous = new IntegrationRegistrationRequests.Receipt(RequestFingerprint.of(original), notificationId);
-        when(requests.reserve(CLIENT_OWNER, key, changedHash)).thenReturn(Optional.of(previous));
+        String changedHash = changed.fingerprint();
+        var previous = new IntegrationRegistrationRequests.Receipt(original.fingerprint(), notificationId);
+        when(requests.reserveOrGetExisting(CLIENT_OWNER, key, changedHash)).thenReturn(Optional.of(previous));
 
         assertThrows(IntegrationRegistrationConflictException.class,
                 () -> service.register(CLIENT, key, changed));
 
-        verify(requests).reserve(CLIENT_OWNER, key, changedHash);
+        verify(requests).reserveOrGetExisting(CLIENT_OWNER, key, changedHash);
         verifyNoMoreInteractions(requests);
         verifyNoInteractions(registration, details);
     }
@@ -74,8 +74,8 @@ class IntegrationRegistrationServiceTest {
         UUID operatorId = UUID.randomUUID();
         var owner = RegistrationOwner.operator(operatorId);
         var command = command("주문 확인");
-        String hash = RequestFingerprint.of(command);
-        when(requests.reserve(owner, key, hash))
+        String hash = command.fingerprint();
+        when(requests.reserveOrGetExisting(owner, key, hash))
                 .thenReturn(Optional.of(new IntegrationRegistrationRequests.Receipt(hash, notificationId)));
         var notification = new Notification(notificationId, UUID.randomUUID(), command.customerId(), command.channel(),
                 command.recipient(), command.title(), command.content(), NotificationStatus.UNKNOWN,

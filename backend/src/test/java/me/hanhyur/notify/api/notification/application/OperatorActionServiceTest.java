@@ -28,7 +28,7 @@ class OperatorActionServiceTest {
 
     @Test
     void aRepeatedCommandReadsTheCurrentDetailWithoutLockingOrChangingTheNotification() {
-        String hash = RequestFingerprint.of(notification, retry);
+        String hash = retry.fingerprintFor(notification);
         var receipt = new OperatorActionStore.Receipt(hash, notification);
         when(store.reserveOrGetExisting(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
         var current = mock(IntegrationNotificationDetail.class);
@@ -43,9 +43,9 @@ class OperatorActionServiceTest {
 
     @Test
     void aKeyAlreadyUsedForAnotherCommandBodyIsRejectedBeforeAnyStateChecks() {
-        String hash = RequestFingerprint.of(notification, retry);
+        String hash = retry.fingerprintFor(notification);
         var original = OperatorActionCommand.retry(7, retry.note());
-        var receipt = new OperatorActionStore.Receipt(RequestFingerprint.of(notification, original), notification);
+        var receipt = new OperatorActionStore.Receipt(original.fingerprintFor(notification), notification);
         when(store.reserveOrGetExisting(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
 
         assertThatThrownBy(() -> service.execute(operator, notification, key, retry))

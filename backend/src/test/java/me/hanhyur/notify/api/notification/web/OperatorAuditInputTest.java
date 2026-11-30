@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OperatorAuditInputTest {
 
     private final OperatorAuditInput audit = new OperatorAuditInput(
-            new IntegrationClientAccess.Settings(Map.of("orders", "키9"), null));
+            new IntegrationClientSettings(Map.of("orders", "키9"), null));
     private final MockHttpServletRequest request = new MockHttpServletRequest();
 
     @Test

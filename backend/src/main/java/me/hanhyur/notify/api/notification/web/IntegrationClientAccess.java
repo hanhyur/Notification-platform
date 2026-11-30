@@ -2,9 +2,9 @@ package me.hanhyur.notify.api.notification.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import me.hanhyur.notify.api.common.web.RequestHeaders;
 import me.hanhyur.notify.api.common.exception.BusinessException;
 import me.hanhyur.notify.api.common.exception.ErrorCode;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -24,24 +24,16 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-@EnableConfigurationProperties(IntegrationClientAccess.Settings.class)
+@EnableConfigurationProperties(IntegrationClientSettings.class)
 final class IntegrationClientAccess implements HandlerInterceptor {
 
     static final String CLIENT_ID = "notification.integration.authenticatedClientId";
-
-    @ConfigurationProperties("notification.integration")
-    record Settings(Map<String, String> clients, Integer requestsPerMinute) {
-        @Override
-        public String toString() {
-            return "IntegrationClientAccess.Settings";
-        }
-    }
 
     private final Map<String, Client> clientsByDigest = new HashMap<>();
     private final Integer requestsPerMinute;
     private final Clock clock;
 
-    IntegrationClientAccess(Settings settings, Clock clock) {
+    IntegrationClientAccess(IntegrationClientSettings settings, Clock clock) {
         this.clock = clock;
         this.requestsPerMinute = settings.requestsPerMinute();
         if (requestsPerMinute != null && requestsPerMinute < 1) {
@@ -79,7 +71,7 @@ final class IntegrationClientAccess implements HandlerInterceptor {
     }
 
     private String authenticate(HttpServletRequest request, HttpServletResponse response) {
-        String apiKey = singleHeader(request, "X-API-Key");
+        String apiKey = RequestHeaders.singleValue(request, "X-API-Key");
         Client client = apiKey == null ? null : clientsByDigest.get(digest(apiKey));
         if (client == null) {
             throw new BusinessException(ErrorCode.UNAUTHENTICATED, "세션 또는 API 키가 유효하지 않다.");
@@ -92,15 +84,6 @@ final class IntegrationClientAccess implements HandlerInterceptor {
             }
         }
         return client.id;
-    }
-
-    static String singleHeader(HttpServletRequest request, String name) {
-        var values = request.getHeaders(name);
-        if (!values.hasMoreElements()) {
-            return null;
-        }
-        String value = values.nextElement();
-        return values.hasMoreElements() || value.isBlank() || value.contains(",") ? null : value;
     }
 
     private static String digest(String key) {

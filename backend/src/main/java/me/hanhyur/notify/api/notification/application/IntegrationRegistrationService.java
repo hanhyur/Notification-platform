@@ -35,8 +35,8 @@ public class IntegrationRegistrationService {
     }
 
     private IntegrationRegistrationResult register(RegistrationOwner owner, UUID key, RegisterNotificationCommand command) {
-        String requestHash = RequestFingerprint.of(command);
-        var previous = requests.reserve(owner, key, requestHash);
+        String requestHash = command.fingerprint();
+        var previous = requests.reserveOrGetExisting(owner, key, requestHash);
         if (previous.isPresent()) {
             return replay(previous.get(), requestHash, owner);
         }
