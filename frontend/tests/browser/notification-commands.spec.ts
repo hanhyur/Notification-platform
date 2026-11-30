@@ -24,6 +24,45 @@ test.beforeEach(async ({ page }) => {
   await page.route(/\/attempts(?:\?.*)?$/, route => route.fulfill({ json: { items: [], nextCursor: null, hasNext: false } }));
 });
 
+test('등록한 고객 ID의 공백과 유니코드 문자를 그대로 검색한다', async ({ page }) => {
+  const customerId = ' ' + '😀'.repeat(97) + '한 ';
+  const record: NotificationDetail = { ...notification(), customerId, channel: 'EMAIL' };
+  const searches: (string | null)[] = [];
+  let registeredId: string | undefined;
+  await page.route(/\/api\/v1\/notifications(?:\?.*)?$/, route => {
+    if (route.request().method() === 'POST') {
+      registeredId = route.request().postDataJSON().customerId;
+      return route.fulfill({ status: 202, json: record });
+    }
+    const filter = new URL(route.request().url()).searchParams.get('customerId');
+    searches.push(filter);
+    const items = filter === null || filter === registeredId ? [record] : [];
+    return route.fulfill({ json: { items, nextCursor: null, hasNext: false } });
+  });
+  await page.route('**/api/v1/notifications/' + record.notificationId, route => route.fulfill({ json: record }));
+
+  await page.goto('/#/notifications/new');
+  const customer = page.getByRole('textbox', { name: '고객 ID' });
+  await customer.fill(customerId);
+  await page.getByRole('textbox', { name: '수신 이메일' }).fill('demo@example.com');
+  await page.getByRole('textbox', { name: '제목' }).fill(record.title);
+  await page.getByRole('textbox', { name: '본문' }).fill(record.content);
+  await page.getByRole('button', { name: '알림 등록', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '알림 상세' })).toBeVisible();
+  expect(registeredId).toBe(customerId);
+
+  await page.getByRole('link', { name: '알림 목록', exact: true }).click();
+  await expect.poll(() => searches).toEqual([null]);
+  const search = page.getByRole('button', { name: '검색', exact: true });
+  await customer.fill(customerId + '가');
+  await search.click();
+  await expect(page.getByText('고객 ID는 100자 이하로 입력해 주세요.')).toBeVisible();
+  await customer.fill(customerId);
+  await search.click();
+  await expect.poll(() => searches).toEqual([null, customerId]);
+  await expect(page.getByRole('link').filter({ hasText: '😀' })).toBeVisible();
+});
+
 test('서울 예약 시각을 UTC로 보내고 응답이 끊기면 같은 등록 키와 본문으로 다시 확인한다', async ({ page }) => {
   const day = 24 * 60 * 60 * 1000;
   const date = new Date(Date.now() + 2 * day).toISOString().slice(0, 10);

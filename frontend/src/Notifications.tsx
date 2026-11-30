@@ -14,6 +14,7 @@ import {api, CHANNELS, NOTIFICATION_STATUSES, type Channel, type NotificationFil
 import {channelLabel, formatTime, statusLabel} from './display';
 import {NotificationResults, useQueryResult} from './NotificationResults';
 import {RequestFeedback} from './RequestFeedback';
+import {codePointLength, CUSTOMER_ID_MAX_LENGTH} from './text-validation';
 
 const openStatuses = NOTIFICATION_STATUSES.filter(status => status !== 'ACCEPTED' && status !== 'FAILED');
 const periods = [
@@ -45,8 +46,10 @@ function readLink() {
 }
 
 function toFilters(form: FiltersForm, dashboardWindow?: Range): NotificationFilters {
-  const customerId = form.customerId.trim();
-  if (customerId.length > 100) throw new Error('고객 ID는 100자 이하로 입력해 주세요.');
+  const customerId = form.customerId;
+  if (codePointLength(customerId) > CUSTOMER_ID_MAX_LENGTH) {
+    throw new Error(`고객 ID는 ${CUSTOMER_ID_MAX_LENGTH}자 이하로 입력해 주세요.`);
+  }
   const filters: NotificationFilters = {
     view: form.view, size: 20, customerId: customerId || undefined, channel: form.channel || undefined,
     status: form.statuses,

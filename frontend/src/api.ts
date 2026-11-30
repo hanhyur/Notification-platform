@@ -116,7 +116,11 @@ export function createApi(fetcher: typeof fetch = (...args) => fetch(...args), o
   }
 
   async function write<T>(path: string, check: Check<T>, body?: object, key?: string, notifyExpired = true): Promise<T> {
-    const token = await getCsrf();
+    const token = await getCsrf().catch((error: unknown) => {
+      if (!(error instanceof ApiError)) throw error;
+      throw new ApiError(error.status, error.code, `보안 토큰을 받지 못해 작업 요청을 보내지 않았습니다. ${error.message}`,
+        error.fieldErrors, error.requestId);
+    });
     const headers: Record<string, string> = { [token.headerName]: token.token };
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers['Idempotency-Key'] = key;
@@ -137,7 +141,7 @@ export function createApi(fetcher: typeof fetch = (...args) => fetch(...args), o
       const operator = await write('/auth/login', sessionResponse, { username, password }, undefined, false);
       epoch++;
       csrf = undefined;
-      await getCsrf();
+      void getCsrf();
       return operator;
     },
     async logout(): Promise<void> {

@@ -13,6 +13,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, ApiError, CHANNELS, createCommandKey, type Channel, type CreateNotification } from './api';
 import { channelLabel } from './display';
 import { RequestFeedback, fieldStatus } from './RequestFeedback';
+import { codePointLength, CUSTOMER_ID_MAX_LENGTH } from './text-validation';
 
 const recipients = {
   EMAIL: { label: '수신 이메일', type: 'email', description: '알림을 받을 이메일 주소를 입력하세요.' },
@@ -22,13 +23,13 @@ const recipients = {
 
 function textError(value: string, max: number) {
   if (!value.trim()) return '필수 입력 항목입니다.';
-  if (Array.from(value).length > max) return `${max}자 이내로 입력하세요.`;
+  if (codePointLength(value) > max) return `${max}자 이내로 입력하세요.`;
 }
 
 function validate(body: CreateNotification, scheduled: boolean, replay: boolean) {
   const { channel, recipient } = body;
   const errors: Record<string, string | undefined> = {
-    customerId: textError(body.customerId, 100),
+    customerId: textError(body.customerId, CUSTOMER_ID_MAX_LENGTH),
     recipient: textError(recipient, channel === 'KAKAOTALK' ? 100 : 320),
     title: textError(body.title, 100),
     content: textError(body.content, 2000),
