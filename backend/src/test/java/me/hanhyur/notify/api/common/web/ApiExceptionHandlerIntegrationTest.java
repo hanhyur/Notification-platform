@@ -3,7 +3,7 @@ package me.hanhyur.notify.api.common.web;
 import me.hanhyur.notify.api.support.PostgresTestConfiguration;
 
 import jakarta.validation.Valid;
-import me.hanhyur.notify.api.notification.registration.web.NotificationCreateRequest;
+import me.hanhyur.notify.api.notification.web.NotificationCreateRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
