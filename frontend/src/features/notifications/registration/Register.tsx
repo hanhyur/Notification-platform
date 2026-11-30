@@ -80,7 +80,8 @@ export default function Register() {
       scheduledAt: instant && Number.isFinite(instant.getTime()) ? instant.toISOString() : null,
     };
     const encoded = JSON.stringify(body);
-    const problems = validate(body, scheduled, uncertain.current === encoded);
+    const replay = uncertain.current === encoded;
+    const problems = validate(body, scheduled, replay);
     setError(undefined);
     setFields(problems);
     if (Object.values(problems).some(Boolean)) return;
@@ -92,8 +93,10 @@ export default function Register() {
     } catch (cause) {
       if (!mounted.current) return;
       const problem = cause instanceof ApiError ? cause : undefined;
-      uncertain.current = !problem || !problem.status || problem.status >= 500 || problem.code === 'UNEXPECTED_RESPONSE'
-        ? encoded : null;
+      if (!replay) {
+        uncertain.current = !problem || !problem.status || problem.status >= 500 || problem.code === 'UNEXPECTED_RESPONSE'
+          ? encoded : null;
+      }
       setError(cause);
       setFields(Object.fromEntries(Object.entries(problem?.fieldErrors ?? {}).map(([name, messages]) => [name, messages.join(' ')])));
     } finally {
