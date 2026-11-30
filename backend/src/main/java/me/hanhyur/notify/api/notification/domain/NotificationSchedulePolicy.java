@@ -1,5 +1,7 @@
 package me.hanhyur.notify.api.notification.domain;
 
+import me.hanhyur.notify.api.common.exception.NotificationScheduleException;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;

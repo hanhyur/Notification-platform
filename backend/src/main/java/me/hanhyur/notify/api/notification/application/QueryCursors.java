@@ -1,5 +1,6 @@
 package me.hanhyur.notify.api.notification.application;
 
+import me.hanhyur.notify.api.common.exception.NotificationQueryException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;

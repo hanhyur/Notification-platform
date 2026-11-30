@@ -1,7 +1,7 @@
 package me.hanhyur.notify.api.notification.web;
 
 import jakarta.servlet.http.HttpServletRequest;
-import me.hanhyur.notify.api.notification.application.OperatorActionException;
+import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 

@@ -1,5 +1,6 @@
 package me.hanhyur.notify.api.notification.application;
 
+import me.hanhyur.notify.api.common.exception.IntegrationRegistrationConflictException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;

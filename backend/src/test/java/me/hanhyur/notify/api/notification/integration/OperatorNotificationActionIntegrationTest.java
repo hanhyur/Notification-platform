@@ -275,7 +275,8 @@ class OperatorNotificationActionIntegrationTest {
         var request = command(id, "retries", key, retryBody(before.get("version").asLong(), REASON));
         jdbc.sql("alter table notification_operator_actions add constraint test_unavailable check (action <> 'RETRY') not valid").update();
         try {
-            problem(send(request), 503, "PERSISTENCE_UNAVAILABLE");
+            var failure = problem(send(request), 503, "PERSISTENCE_UNAVAILABLE");
+            assertThat(failure.get("detail").asString()).isEqualTo("운영 조치 접수 결과를 확인할 수 없습니다. 같은 키로 다시 요청하세요.");
         } finally {
             jdbc.sql("alter table notification_operator_actions drop constraint test_unavailable").update();
         }
@@ -310,6 +311,9 @@ class OperatorNotificationActionIntegrationTest {
         long version = detail(id).get("version").asLong();
         String retry = retryBody(version, REASON);
         UUID key = UUID.randomUUID();
+        var malformedId = post(BASE + "/bad-id/retries", retry, "application/json", CSRF, csrf, KEY, key.toString());
+        assertThat(problem(send(malformedId), 400, "INVALID_REQUEST").get("detail").asString())
+                .isEqualTo("알림 번호는 UUID 형식이어야 합니다.");
         for (String route : List.of("retries", "resolutions")) {
             String path = BASE + "/" + id + "/" + route;
             String body = route.equals("retries") ? retry : resolutionBody(version, "ACCEPTED", EVIDENCE);
@@ -470,11 +474,12 @@ class OperatorNotificationActionIntegrationTest {
         return detail;
     }
 
-    private void problem(HttpResponse<String> response, int status, String code) {
+    private JsonNode problem(HttpResponse<String> response, int status, String code) {
         var problem = read(response, status);
         assertThat(response.headers().firstValue("Content-Type").orElseThrow()).startsWith("application/problem+json");
         assertThat(problem.get("code").asString()).isEqualTo(code);
         assertThat(problem.get("instance").asString()).isEqualTo(response.uri().getPath());
         assertThat(problem.get("requestId").asString()).isEqualTo(response.headers().firstValue("X-Request-ID").orElseThrow());
+        return problem;
     }
 }

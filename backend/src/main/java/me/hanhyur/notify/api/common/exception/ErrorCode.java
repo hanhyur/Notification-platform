@@ -1,0 +1,13 @@
+package me.hanhyur.notify.api.common.exception;
+
+public enum ErrorCode {
+    INVALID_REQUEST,
+    UNAUTHENTICATED,
+    FORBIDDEN,
+    NOT_FOUND,
+    STATE_OR_VERSION_CONFLICT,
+    UNSUPPORTED_MEDIA_TYPE,
+    VALIDATION_FAILED,
+    RATE_LIMITED,
+    PERSISTENCE_UNAVAILABLE
+}

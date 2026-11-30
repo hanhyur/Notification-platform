@@ -2,6 +2,8 @@ package me.hanhyur.notify.api.notification.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import me.hanhyur.notify.api.common.exception.BusinessException;
+import me.hanhyur.notify.api.common.exception.ErrorCode;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpHeaders;
@@ -64,7 +66,7 @@ final class IntegrationClientAccess implements HandlerInterceptor {
             return true;
         }
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        request.setAttribute(CLIENT_ID, authenticate(request));
+        request.setAttribute(CLIENT_ID, authenticate(request, response));
         String contentType = request.getContentType();
         try {
             if (contentType != null && MediaType.APPLICATION_JSON.includes(MediaType.parseMediaType(contentType))) {
@@ -76,18 +78,17 @@ final class IntegrationClientAccess implements HandlerInterceptor {
         throw new HttpMediaTypeNotSupportedException(null, List.of(MediaType.APPLICATION_JSON), HttpMethod.POST);
     }
 
-    private String authenticate(HttpServletRequest request) {
+    private String authenticate(HttpServletRequest request, HttpServletResponse response) {
         String apiKey = singleHeader(request, "X-API-Key");
         Client client = apiKey == null ? null : clientsByDigest.get(digest(apiKey));
         if (client == null) {
-            throw IntegrationProblem.UNAUTHENTICATED.exception(request);
+            throw new BusinessException(ErrorCode.UNAUTHENTICATED, "세션 또는 API 키가 유효하지 않다.");
         }
         if (requestsPerMinute != null) {
             long retryAfter = client.retryAfterSeconds(clock.instant().getEpochSecond(), requestsPerMinute);
             if (retryAfter > 0) {
-                var error = IntegrationProblem.RATE_LIMITED.exception(request);
-                error.getHeaders().set(HttpHeaders.RETRY_AFTER, Long.toString(retryAfter));
-                throw error;
+                response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfter));
+                throw new BusinessException(ErrorCode.RATE_LIMITED, "클라이언트별 요청 제한을 초과했다.");
             }
         }
         return client.id;

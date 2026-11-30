@@ -3,20 +3,15 @@ package me.hanhyur.notify.api.notification.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import me.hanhyur.notify.api.auth.OperatorSession;
+import me.hanhyur.notify.api.common.exception.web.PersistenceFailureDetail;
 import me.hanhyur.notify.api.notification.application.IntegrationNotificationDetail;
-import me.hanhyur.notify.api.notification.application.IntegrationRegistrationConflictException;
 import me.hanhyur.notify.api.notification.application.IntegrationRegistrationResult;
 import me.hanhyur.notify.api.notification.application.IntegrationRegistrationService;
 import me.hanhyur.notify.api.notification.application.RegisterNotificationCommand;
-import me.hanhyur.notify.api.notification.domain.NotificationScheduleException;
 import me.hanhyur.notify.api.notification.dto.NotificationCreateRequest;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.TransactionException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 
 @RestController
+@PersistenceFailureDetail("DB에 요청을 안전하게 기록할 수 없어 접수 여부를 확인할 수 없습니다. 같은 키로 다시 요청하세요.")
 class NotificationRegistrationController {
 
     static final String INTEGRATION_PATH = "/integration/v1/notifications";
@@ -63,20 +59,5 @@ class NotificationRegistrationController {
                 .location(URI.create("/api/v1/notifications/" + result.detail().notificationId()))
                 .header("Idempotent-Replayed", Boolean.toString(result.replayed()))
                 .body(result.detail());
-    }
-
-    @ExceptionHandler(IntegrationRegistrationConflictException.class)
-    ProblemDetail conflict(HttpServletRequest request) {
-        return IntegrationProblem.STATE_OR_VERSION_CONFLICT.body(request);
-    }
-
-    @ExceptionHandler(NotificationScheduleException.class)
-    ProblemDetail invalidSchedule(HttpServletRequest request) {
-        return IntegrationProblem.VALIDATION_FAILED.body(request);
-    }
-
-    @ExceptionHandler({DataAccessException.class, TransactionException.class})
-    ProblemDetail unavailable(HttpServletRequest request) {
-        return IntegrationProblem.PERSISTENCE_UNAVAILABLE.body(request);
     }
 }
