@@ -16,7 +16,7 @@
                     defaultValue="INFO"/>
 
     <property name="APP_LOG_PATTERN"
-              value="%d %level [${APP_NAME}] [requestId=%X{requestId:-none}] %logger - %msg%n"/>
+              value="%d %level [${APP_NAME}] [requestId=%X{requestId:-none}] %kvp{NONE} %logger - %msg%n"/>
 
     <appender name="CONSOLE"
               class="ch.qos.logback.core.ConsoleAppender">

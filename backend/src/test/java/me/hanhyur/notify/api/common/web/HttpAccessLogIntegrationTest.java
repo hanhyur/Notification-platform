@@ -26,9 +26,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,7 +41,7 @@ import static org.awaitility.Awaitility.await;
 class HttpAccessLogIntegrationTest {
 
     private static final String TEMPLATE = "/_test/access/{notificationId}";
-    private static final String LOG_PREFIX = RequestIdFilter.class.getName() + " - ";
+    private static final String LOGGER = HttpLoggingFilter.class.getName() + " - ";
     @LocalServerPort private int port;
 
     @Test
@@ -62,7 +62,9 @@ class HttpAccessLogIntegrationTest {
         assertThat(response.body()).isEqualTo(body);
         String requestId = response.headers().firstValue(RequestIdFilter.HEADER_NAME).orElseThrow();
         assertThat(UUID.fromString(requestId).toString()).isNotEqualTo(value);
-        assertAccess(output, requestId, "POST", TEMPLATE, 202);
+        assertAccess(output, requestId, "POST", body.getBytes(StandardCharsets.UTF_8).length, TEMPLATE, 202);
+        assertThat(output.getOut().lines().filter(line -> line.contains(LOGGER)))
+                .noneMatch(line -> line.contains(value) || line.contains(body));
     }
 
     @ParameterizedTest
@@ -73,7 +75,7 @@ class HttpAccessLogIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(status);
         assertAccess(output, response.headers().firstValue(RequestIdFilter.HEADER_NAME).orElseThrow(),
-                "GET", "UNMATCHED", status);
+                "GET", -1, "UNMATCHED", status);
     }
 
     @Test
@@ -83,20 +85,22 @@ class HttpAccessLogIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(500);
         assertAccess(output, response.headers().firstValue(RequestIdFilter.HEADER_NAME).orElseThrow(),
-                "GET", TEMPLATE, 500);
+                "GET", -1, TEMPLATE, 500);
     }
 
     @Test
     void preservesTheCommittedStatusAndMasksAnUnrecognizedMethodOnFailure(CapturedOutput output) {
         var request = new MockHttpServletRequest("CUSTOM", "/_test/access/private");
         var response = new MockHttpServletResponse();
-        assertThatThrownBy(() -> new RequestIdFilter().doFilter(request, response, (req, res) -> {
-            response.setStatus(202);
-            response.flushBuffer();
-            throw new ServletException("failed after response");
-        })).isInstanceOf(ServletException.class);
+        var filter = new HttpLoggingFilter();
+        assertThatThrownBy(() -> new RequestIdFilter().doFilter(request, response, (req, res) ->
+                filter.doFilter(req, res, (httpRequest, httpResponse) -> {
+                    response.setStatus(202);
+                    response.flushBuffer();
+                    throw new ServletException("failed after response");
+                }))).isInstanceOf(ServletException.class);
 
-        assertAccess(output, response.getHeader(RequestIdFilter.HEADER_NAME), "OTHER", "UNMATCHED", 202);
+        assertAccess(output, response.getHeader(RequestIdFilter.HEADER_NAME), "OTHER", -1, "UNMATCHED", 202);
         assertThat(MDC.get(RequestIdFilter.MDC_KEY)).isNull();
     }
 
@@ -110,13 +114,15 @@ class HttpAccessLogIntegrationTest {
         }
     }
 
-    private void assertAccess(CapturedOutput output, String id, String method, String route, int status) {
+    private void assertAccess(CapturedOutput output, String id, String method, long contentLength, String route,
+                              int status) {
         await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
-            var lines = output.getOut().lines().filter(line -> line.contains(LOG_PREFIX)).toList();
+            var lines = output.getOut().lines().filter(line -> line.contains(LOGGER)).toList();
             assertThat(lines).hasSize(2).allMatch(line -> line.contains("[requestId=" + id + "]"));
-            assertThat(lines.get(0)).endsWith(LOG_PREFIX + "http_request_started method=" + method);
-            assertThat(lines.get(1)).matches(".*" + Pattern.quote(LOG_PREFIX + "http_request_completed method="
-                    + method + " route=" + route + " status=" + status + " durationMs=") + "[0-9]+");
+            assertThat(lines.get(0)).endsWith("method=" + method + " contentLength=" + contentLength
+                    + " " + LOGGER + "HTTP request");
+            assertThat(lines.get(1)).contains("method=" + method + " route=" + route + " status=" + status)
+                    .containsPattern(" durationMs=[0-9]+ ").endsWith(LOGGER + "HTTP response");
         });
     }
 
