@@ -1,5 +1,7 @@
 package me.hanhyur.notify.api.auth;
 
+import me.hanhyur.notify.api.common.web.RequestHeaders;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -8,25 +10,20 @@ import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler
 
 import java.util.function.Supplier;
 
-final class HeaderCsrfTokens implements CsrfTokenRequestHandler {
+final class CsrfHeaderHandler implements CsrfTokenRequestHandler {
 
-    private final XorCsrfTokenRequestAttributeHandler masked = new XorCsrfTokenRequestAttributeHandler();
+    private final XorCsrfTokenRequestAttributeHandler maskedTokenHandler = new XorCsrfTokenRequestAttributeHandler();
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> token) {
-        masked.handle(request, response, token);
+        maskedTokenHandler.handle(request, response, token);
     }
 
     @Override
     public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
-        var headers = request.getHeaders(token.getHeaderName());
-        if (!headers.hasMoreElements()) {
+        if (RequestHeaders.singleValue(request, token.getHeaderName()) == null) {
             return null;
         }
-        String value = headers.nextElement();
-        if (headers.hasMoreElements() || value.isBlank() || value.contains(",")) {
-            return null;
-        }
-        return masked.resolveCsrfTokenValue(request, token);
+        return maskedTokenHandler.resolveCsrfTokenValue(request, token);
     }
 }

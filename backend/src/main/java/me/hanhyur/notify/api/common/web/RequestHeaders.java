@@ -12,6 +12,9 @@ public final class RequestHeaders {
             return null;
         }
         String value = values.nextElement();
-        return values.hasMoreElements() || value.isBlank() || value.contains(",") ? null : value;
+        if (values.hasMoreElements() || value.isBlank() || value.contains(",")) {
+            return null;
+        }
+        return value;
     }
 }
