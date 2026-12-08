@@ -7,7 +7,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 import java.io.IOException;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.util.UUID;
+
+import static org.awaitility.Awaitility.await;
 
 public final class ReplicatedPostgres implements AutoCloseable {
 
@@ -41,6 +46,10 @@ public final class ReplicatedPostgres implements AutoCloseable {
                 throw new IllegalStateException("Primary replication setup failed: " + setup.getStderr());
             }
             replica.start();
+            await().alias("PostgreSQL standby accepts read-only queries")
+                    .atMost(Duration.ofSeconds(60))
+                    .ignoreExceptionsInstanceOf(SQLException.class)
+                    .until(this::replicaAcceptsReads);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             close();
@@ -48,6 +57,15 @@ public final class ReplicatedPostgres implements AutoCloseable {
         } catch (IOException | RuntimeException failure) {
             close();
             throw new IllegalStateException(failure);
+        }
+    }
+
+    private boolean replicaAcceptsReads() throws SQLException {
+        String url = replicaUrl() + "?connectTimeout=2&socketTimeout=2";
+        try (var connection = DriverManager.getConnection(url, username(), password());
+             var statement = connection.createStatement();
+             var result = statement.executeQuery("select pg_is_in_recovery()")) {
+            return result.next() && result.getBoolean(1);
         }
     }
 
