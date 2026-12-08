@@ -40,6 +40,7 @@ class OperatorNotificationActionController {
             @AuthenticationPrincipal OperatorSession operator, @Valid @RequestBody OperatorActionRequests.Retry body,
             HttpServletRequest request) {
         audit.validate("reason", body.reason(), request);
+
         return execute(HttpStatus.ACCEPTED, notificationId, operator, request, body.command());
     }
 
@@ -48,6 +49,7 @@ class OperatorNotificationActionController {
             @AuthenticationPrincipal OperatorSession operator, @Valid @RequestBody OperatorActionRequests.Resolve body,
             HttpServletRequest request) {
         audit.validate("evidence", body.evidence(), request);
+
         return execute(HttpStatus.OK, notificationId, operator, request, body.command());
     }
 
@@ -56,6 +58,7 @@ class OperatorNotificationActionController {
         var id = UuidInput.parse(notificationId).orElseThrow(() ->
                 new BusinessException(ErrorCode.INVALID_REQUEST, "알림 번호는 UUID 형식이어야 합니다."));
         var result = actions.execute(operator.operatorId(), id, IdempotencyKey.from(request), command);
+
         return ResponseEntity.status(status).header("Idempotent-Replayed", Boolean.toString(result.replayed()))
                 .body(result.detail());
     }
