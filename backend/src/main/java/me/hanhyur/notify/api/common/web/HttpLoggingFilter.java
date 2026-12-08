@@ -25,18 +25,18 @@ public final class HttpLoggingFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String method = getMethod(request.getMethod());
+        String method = normalizeMethod(request.getMethod());
         long startedAt = System.nanoTime();
         logRequest(method, request.getContentLengthLong());
 
-        boolean completed = false;
+        boolean chainCompleted = false;
         try {
             chain.doFilter(request, response);
-            completed = true;
+            chainCompleted = true;
         } finally {
-            int status = completed || response.isCommitted()
+            int status = chainCompleted || response.isCommitted()
                     ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
-            String route = getRoute(request);
+            String route = routePattern(request);
             long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
             logResponse(method, route, status, durationMs);
         }
@@ -58,14 +58,14 @@ public final class HttpLoggingFilter extends OncePerRequestFilter {
                 .log("HTTP response");
     }
 
-    private static String getMethod(String method) {
+    private static String normalizeMethod(String method) {
         return switch (method) {
             case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT" -> method;
             case null, default -> "OTHER";
         };
     }
 
-    private static String getRoute(HttpServletRequest request) {
+    private static String routePattern(HttpServletRequest request) {
         if (request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE) instanceof HandlerMethod
                 && request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern) {
             return pattern;

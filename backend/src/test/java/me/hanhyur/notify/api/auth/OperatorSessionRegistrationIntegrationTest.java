@@ -145,6 +145,16 @@ class OperatorSessionRegistrationIntegrationTest {
     }
 
     @Test
+    void rejectsDuplicateCsrfHeaders() throws Exception {
+        String token = csrfToken();
+        var login = request(AUTH + "login").header("Content-Type", "application/json")
+                .header(CSRF, token).header(CSRF, token)
+                .POST(HttpRequest.BodyPublishers.ofString(credentials("orders", PASSWORD))).build();
+
+        problem(send(login), 403, "FORBIDDEN");
+    }
+
+    @Test
     void validatesCredentialsAndThePreLoginCsrfToken() throws Exception {
         String token = csrfToken();
         problem(post(AUTH + "login", credentials("orders", PASSWORD)), 403, "FORBIDDEN");
