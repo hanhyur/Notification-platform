@@ -44,7 +44,7 @@ export default function Login({ onLogin, notice, connectionError, onReconnect }:
   return (
     <main className="signin-page">
       <section className="signin-cover" aria-label="알림 운영 콘솔 소개">
-        <img src="/notification-studio.jpg" alt="" fetchPriority="high" />
+        <img src={import.meta.env.BASE_URL + 'notification-studio.jpg'} alt="" fetchPriority="high" />
         <p className="cover-brand"><RadioTower size={22} aria-hidden="true" /> 알림 플랫폼</p>
         <header className="cover-caption">
           <p className="cover-title">알림 운영 콘솔</p>

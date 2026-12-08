@@ -48,14 +48,15 @@ class DeliveryHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="루프백에서 실행하는 모의 알림 공급자")
+    parser = argparse.ArgumentParser(description="모의 알림 공급자")
+    parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8091)
     parser.add_argument("--mode", choices=("accepted", "permanent-rejection", "transient-rejection", "ambiguous"),
                         default="accepted")
     options = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", options.port), DeliveryHandler) as server:
+    with ThreadingHTTPServer((options.bind, options.port), DeliveryHandler) as server:
         server.mode = options.mode
-        print(f"모의 공급자 http://127.0.0.1:{server.server_port}/deliveries ({server.mode})", flush=True)
+        print(f"모의 공급자 http://{options.bind}:{server.server_port}/deliveries ({server.mode})", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
