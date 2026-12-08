@@ -3,7 +3,7 @@ package me.hanhyur.notify.api.notification.operation;
 import me.hanhyur.notify.api.common.exception.OperatorActionException;
 import me.hanhyur.notify.api.notification.domain.NotificationTransition;
 import me.hanhyur.notify.api.notification.query.NotificationDetail;
-import me.hanhyur.notify.api.notification.query.OperatorNotificationHistory;
+import me.hanhyur.notify.api.notification.query.OperatorNotificationDetails;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -20,12 +20,12 @@ public class OperatorActionService {
     public record Result(NotificationDetail detail, boolean replayed) {}
 
     private final OperatorActionStore actions;
-    private final OperatorNotificationHistory history;
+    private final OperatorNotificationDetails details;
     private final Clock clock;
 
-    OperatorActionService(OperatorActionStore actions, OperatorNotificationHistory history, Clock clock) {
+    OperatorActionService(OperatorActionStore actions, OperatorNotificationDetails details, Clock clock) {
         this.actions = actions;
-        this.history = history;
+        this.details = details;
         this.clock = clock;
     }
 
@@ -70,6 +70,6 @@ public class OperatorActionService {
     }
 
     private NotificationDetail currentDetail(UUID notificationId, UUID operatorId) {
-        return history.detail(notificationId, operatorId).orElseThrow(OperatorActionException::notFound);
+        return details.detail(notificationId, operatorId).orElseThrow(OperatorActionException::notFound);
     }
 }
