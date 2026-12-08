@@ -6,7 +6,6 @@ import me.hanhyur.notify.api.common.exception.web.PersistenceFailureDetail;
 import me.hanhyur.notify.api.common.web.IdempotencyKey;
 import me.hanhyur.notify.api.notification.application.query.NotificationDetail;
 import me.hanhyur.notify.api.notification.application.registration.IdempotentRegistrationService;
-import me.hanhyur.notify.api.notification.application.registration.RegisterNotificationCommand;
 import me.hanhyur.notify.api.notification.application.registration.RegistrationResult;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,26 +33,23 @@ class NotificationRegistrationController {
     }
 
     @PostMapping(INTEGRATION_PATH)
-    ResponseEntity<NotificationDetail> createIntegrationNotification(
+    ResponseEntity<NotificationDetail> registerForClient(
             @RequestAttribute(IntegrationClientAccess.CLIENT_ID) String clientId,
             @Valid @RequestBody NotificationCreateRequest body,
             HttpServletRequest request
     ) {
-        return accepted(registration.register(clientId, IdempotencyKey.from(request), command(body)));
+        var result = registration.register(clientId, IdempotencyKey.from(request), body.toCommand());
+        return accepted(result);
     }
 
     @PostMapping(path = "/api/v1/notifications", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<NotificationDetail> createOperatorNotification(
+    ResponseEntity<NotificationDetail> registerForOperator(
             @AuthenticationPrincipal OperatorSession operator,
             @Valid @RequestBody NotificationCreateRequest body,
             HttpServletRequest request
     ) {
-        return accepted(registration.registerAsOperator(operator.operatorId(), IdempotencyKey.from(request), command(body)));
-    }
-
-    private RegisterNotificationCommand command(NotificationCreateRequest body) {
-        return new RegisterNotificationCommand(
-                body.customerId(), body.channel(), body.recipient(), body.title(), body.content(), body.scheduledAt());
+        var result = registration.registerAsOperator(operator.operatorId(), IdempotencyKey.from(request), body.toCommand());
+        return accepted(result);
     }
 
     private ResponseEntity<NotificationDetail> accepted(RegistrationResult result) {

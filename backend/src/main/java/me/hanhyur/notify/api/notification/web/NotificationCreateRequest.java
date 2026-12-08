@@ -1,5 +1,6 @@
 package me.hanhyur.notify.api.notification.web;
 
+import me.hanhyur.notify.api.notification.application.registration.RegisterNotificationCommand;
 import me.hanhyur.notify.api.notification.domain.Channel;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -73,6 +74,10 @@ public record NotificationCreateRequest(
             throw new IllegalArgumentException("알림 필드의 JSON 타입이 올바르지 않습니다.");
         }
         return value.stringValue();
+    }
+
+    RegisterNotificationCommand toCommand() {
+        return new RegisterNotificationCommand(customerId, channel, recipient, title, content, scheduledAt);
     }
 
     @Override

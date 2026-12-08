@@ -36,6 +36,29 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
 
     @Override
     public Dashboard dashboard(Instant from, Instant to, Instant now) {
+        var counts = new EnumMap<NotificationStatus, Long>(NotificationStatus.class);
+        for (var value : NotificationStatus.values()) {
+            counts.put(value, 0L);
+        }
+        long totalCreated = 0;
+        long pendingCount = 0;
+        long oldestDueLagSeconds = 0;
+        for (var row : statusCounts(from, to)) {
+            counts.put(row.status(), row.inWindow());
+            totalCreated += row.inWindow();
+            if (PENDING.contains(row.status())) {
+                pendingCount += row.all();
+                if (row.earliestDueAt() != null) {
+                    long lag = Duration.between(row.earliestDueAt(), now).getSeconds();
+                    oldestDueLagSeconds = Math.max(oldestDueLagSeconds, lag);
+                }
+            }
+        }
+        return new Dashboard(new Window(from, to), Collections.unmodifiableMap(counts), totalCreated,
+                pendingCount, oldestDueLagSeconds, now);
+    }
+
+    private List<StatusCount> statusCounts(Instant from, Instant to) {
         var cb = entityManager.getCriteriaBuilder();
         var query = cb.createQuery(StatusCount.class);
         var notification = query.from(NotificationJpaEntity.class);
@@ -52,27 +75,7 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
                         cb.count(notification), cb.least(dueAt)))
                 .where(cb.or(inWindow, status.in(PENDING)))
                 .groupBy(status);
-
-        var counts = new EnumMap<NotificationStatus, Long>(NotificationStatus.class);
-        for (var value : NotificationStatus.values()) {
-            counts.put(value, 0L);
-        }
-        long totalCreated = 0;
-        long pendingCount = 0;
-        long oldestDueLagSeconds = 0;
-        for (var row : entityManager.createQuery(query).getResultList()) {
-            counts.put(row.status(), row.inWindow());
-            totalCreated += row.inWindow();
-            if (PENDING.contains(row.status())) {
-                pendingCount += row.all();
-                if (row.earliestDueAt() != null) {
-                    long lag = Duration.between(row.earliestDueAt(), now).getSeconds();
-                    oldestDueLagSeconds = Math.max(oldestDueLagSeconds, lag);
-                }
-            }
-        }
-        return new Dashboard(new Window(from, to), Collections.unmodifiableMap(counts), totalCreated,
-                pendingCount, oldestDueLagSeconds, now);
+        return entityManager.createQuery(query).getResultList();
     }
 
     @Override
