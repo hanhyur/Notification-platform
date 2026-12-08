@@ -17,7 +17,11 @@ import {useQueryResult} from '../../../shared/useQueryResult';
 import {RequestFeedback} from '../../../shared/RequestFeedback';
 import {codePointLength, CUSTOMER_ID_MAX_LENGTH} from '../../../shared/text-validation';
 
-const openStatuses = NOTIFICATION_STATUSES.filter(status => status !== 'ACCEPTED' && status !== 'FAILED');
+function isOpenStatus(status: NotificationStatus) {
+  return status !== 'ACCEPTED' && status !== 'FAILED';
+}
+
+const openStatuses = NOTIFICATION_STATUSES.filter(isOpenStatus);
 const periods = [
   {value: 'default', label: '최근 3개월'},
   {value: '7', label: '최근 7일'},
@@ -36,8 +40,9 @@ const emptyForm: FiltersForm = {view: 'HISTORY', customerId: '', channel: '', st
 function readLink(search: string) {
   const params = new URLSearchParams(search);
   const view = params.get('view') === 'OPEN' ? 'OPEN' : 'HISTORY';
-  const statuses = (view === 'OPEN' ? openStatuses : NOTIFICATION_STATUSES)
-    .filter(status => (params.get('status') ?? '').split(',').includes(status));
+  const requestedStatuses = (params.get('status') ?? '').split(',');
+  const allowedStatuses = view === 'OPEN' ? openStatuses : NOTIFICATION_STATUSES;
+  const statuses = allowedStatuses.filter(status => requestedStatuses.includes(status));
   const from = params.get('from');
   const to = params.get('to');
   const range = view === 'HISTORY' && from && to && Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to))
@@ -121,7 +126,7 @@ export default function Notifications({search}: {search: string}) {
               <Selector label="조회 범위" options={[{value: 'HISTORY', label: '등록 이력'}, {value: 'OPEN', label: '미종결 알림'}]}
                 value={form.view} onChange={value => {
                   const view = value === 'OPEN' ? 'OPEN' : 'HISTORY';
-                  setForm({...form, view, statuses: view === 'OPEN' ? form.statuses.filter(s => openStatuses.some(allowed => allowed === s)) : form.statuses});
+                  setForm({...form, view, statuses: view === 'OPEN' ? form.statuses.filter(isOpenStatus) : form.statuses});
                 }}
               />
               <TextInput label="고객 ID" placeholder="고객 ID 정확히 입력" value={form.customerId} onChange={customerId => setForm({...form, customerId})} />

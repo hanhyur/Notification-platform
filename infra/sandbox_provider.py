@@ -21,17 +21,7 @@ class DeliveryHandler(BaseHTTPRequestHandler):
             self.reply(404, {})
             return
         try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 65536 or self.headers.get_content_type() != "application/json":
-                raise ValueError
-            delivery = json.loads(self.rfile.read(size))
-            if set(delivery) != {"dispatchId", "channel", "recipient", "title", "content"}:
-                raise ValueError
-            dispatch_id = UUID(delivery["dispatchId"])
-            if delivery["channel"] not in ("EMAIL", "SMS", "KAKAOTALK"):
-                raise ValueError
-            if not all(isinstance(delivery[k], str) and delivery[k] for k in ("recipient", "title", "content")):
-                raise ValueError
+            dispatch_id = self.read_dispatch_id()
         except (ValueError, TypeError, AttributeError):
             self.reply(422, {"status": "PERMANENT_REJECTION"})
             return
@@ -45,6 +35,20 @@ class DeliveryHandler(BaseHTTPRequestHandler):
             self.reply(503, {"status": "TRANSIENT_REJECTION"})
         else:
             self.reply(503, {})
+
+    def read_dispatch_id(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if not 0 < size <= 65536 or self.headers.get_content_type() != "application/json":
+            raise ValueError
+        delivery = json.loads(self.rfile.read(size))
+        if set(delivery) != {"dispatchId", "channel", "recipient", "title", "content"}:
+            raise ValueError
+        dispatch_id = UUID(delivery["dispatchId"])
+        if delivery["channel"] not in ("EMAIL", "SMS", "KAKAOTALK"):
+            raise ValueError
+        if not all(isinstance(delivery[field], str) and delivery[field] for field in ("recipient", "title", "content")):
+            raise ValueError
+        return dispatch_id
 
 
 if __name__ == "__main__":

@@ -67,15 +67,7 @@ public final class SandboxHttpNotificationProvider implements NotificationProvid
         var pending = client.sendAsync(request, info -> limitedReply());
         try {
             var response = pending.get(responseTimeoutNanos, TimeUnit.NANOSECONDS);
-            String type = response.headers().firstValue("Content-Type").orElse("").split(";", 2)[0].strip();
-            if (!"application/json".equalsIgnoreCase(type)) {
-                return UNKNOWN;
-            }
-            JsonNode reply = replies.readValue(response.body());
-            if (reply == null || !reply.isObject()) {
-                return UNKNOWN;
-            }
-            return classify(response.statusCode(), reply, notification.currentDispatchId());
+            return readResult(response, notification.currentDispatchId());
         } catch (InterruptedException interrupted) {
             pending.cancel(true);
             Thread.currentThread().interrupt();
@@ -86,6 +78,18 @@ public final class SandboxHttpNotificationProvider implements NotificationProvid
         } catch (ExecutionException | JacksonException failure) {
             return UNKNOWN;
         }
+    }
+
+    private ProviderResult readResult(HttpResponse<byte[]> response, UUID dispatchId) {
+        String mediaType = response.headers().firstValue("Content-Type").orElse("").split(";", 2)[0].strip();
+        if (!"application/json".equalsIgnoreCase(mediaType)) {
+            return UNKNOWN;
+        }
+        JsonNode reply = replies.readValue(response.body());
+        if (reply == null || !reply.isObject()) {
+            return UNKNOWN;
+        }
+        return classify(response.statusCode(), reply, dispatchId);
     }
 
     private ProviderResult classify(int statusCode, JsonNode reply, UUID dispatchId) {

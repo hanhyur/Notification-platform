@@ -42,19 +42,16 @@ public record DeliveryDecision(NotificationStatus status, Failure failure, Durat
                     NotificationStatus.UNKNOWN, Failure.AMBIGUOUS, null
             );
 
-            case TRANSIENT_REJECTION -> {
-                if (retryCount == RETRY_DELAYS.size()) {
-                    yield new DeliveryDecision(
-                            NotificationStatus.FAILED, Failure.TRANSIENT_CONFIRMED_NOT_ACCEPTED, null
-                    );
-                }
-
-                Duration delay = RETRY_DELAYS.get(retryCount);
-                yield new DeliveryDecision(
-                        NotificationStatus.RETRY_WAIT, Failure.TRANSIENT_CONFIRMED_NOT_ACCEPTED, delay
-                );
-            }
+            case TRANSIENT_REJECTION -> retryOrFail(retryCount);
         };
+    }
+
+    private static DeliveryDecision retryOrFail(int retryCount) {
+        var failure = Failure.TRANSIENT_CONFIRMED_NOT_ACCEPTED;
+        if (retryCount == RETRY_DELAYS.size()) {
+            return new DeliveryDecision(NotificationStatus.FAILED, failure, null);
+        }
+        return new DeliveryDecision(NotificationStatus.RETRY_WAIT, failure, RETRY_DELAYS.get(retryCount));
     }
 
     public AttemptStatus attemptStatus() {
