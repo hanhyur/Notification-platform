@@ -26,11 +26,8 @@ public final class HttpLoggingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String method = getMethod(request.getMethod());
-        long start = System.nanoTime();
-        log.atInfo()
-                .addKeyValue("method", method)
-                .addKeyValue("contentLength", request.getContentLengthLong())
-                .log("HTTP request");
+        long startedAt = System.nanoTime();
+        logRequest(method, request.getContentLengthLong());
 
         boolean completed = false;
         try {
@@ -39,13 +36,26 @@ public final class HttpLoggingFilter extends OncePerRequestFilter {
         } finally {
             int status = completed || response.isCommitted()
                     ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
-            log.atInfo()
-                    .addKeyValue("method", method)
-                    .addKeyValue("route", getRoute(request))
-                    .addKeyValue("status", status)
-                    .addKeyValue("durationMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start))
-                    .log("HTTP response");
+            String route = getRoute(request);
+            long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+            logResponse(method, route, status, durationMs);
         }
+    }
+
+    private static void logRequest(String method, long contentLength) {
+        log.atInfo()
+                .addKeyValue("method", method)
+                .addKeyValue("contentLength", contentLength)
+                .log("HTTP request");
+    }
+
+    private static void logResponse(String method, String route, int status, long durationMs) {
+        log.atInfo()
+                .addKeyValue("method", method)
+                .addKeyValue("route", route)
+                .addKeyValue("status", status)
+                .addKeyValue("durationMs", durationMs)
+                .log("HTTP response");
     }
 
     private static String getMethod(String method) {
