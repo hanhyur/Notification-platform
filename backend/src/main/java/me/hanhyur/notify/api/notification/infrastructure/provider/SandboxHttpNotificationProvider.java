@@ -36,18 +36,24 @@ public final class SandboxHttpNotificationProvider implements NotificationProvid
 
     public SandboxHttpNotificationProvider(JsonMapper json, URI endpoint, Duration connectTimeout, Duration responseTimeout) {
         this.json = Objects.requireNonNull(json);
+
         this.replies = json.readerFor(JsonNode.class)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
+
         this.endpoint = Objects.requireNonNull(endpoint);
+
         if (endpoint.getHost() == null || !("http".equalsIgnoreCase(endpoint.getScheme())
                 || "https".equalsIgnoreCase(endpoint.getScheme())) || endpoint.getUserInfo() != null
                 || endpoint.getQuery() != null || endpoint.getFragment() != null) {
             throw new IllegalArgumentException("모의 공급자의 발송 HTTP 주소를 지정하세요.");
         }
+
         if (!responseTimeout.isPositive()) {
             throw new IllegalArgumentException("모의 공급자 응답 대기 시간은 양수여야 합니다.");
         }
+
         this.responseTimeoutNanos = responseTimeout.toNanos();
+
         this.client = HttpClient.newBuilder().connectTimeout(connectTimeout)
                 .version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).build();
     }
@@ -67,13 +73,17 @@ public final class SandboxHttpNotificationProvider implements NotificationProvid
         var pending = client.sendAsync(request, info -> limitedReply());
         try {
             var response = pending.get(responseTimeoutNanos, TimeUnit.NANOSECONDS);
+
             return readResult(response, notification.currentDispatchId());
         } catch (InterruptedException interrupted) {
             pending.cancel(true);
+
             Thread.currentThread().interrupt();
+
             return UNKNOWN;
         } catch (TimeoutException timeout) {
             pending.cancel(true);
+
             return UNKNOWN;
         } catch (ExecutionException | JacksonException failure) {
             return UNKNOWN;
@@ -85,15 +95,18 @@ public final class SandboxHttpNotificationProvider implements NotificationProvid
         if (!"application/json".equalsIgnoreCase(mediaType)) {
             return UNKNOWN;
         }
+
         JsonNode reply = replies.readValue(response.body());
         if (reply == null || !reply.isObject()) {
             return UNKNOWN;
         }
+
         return classify(response.statusCode(), reply, dispatchId);
     }
 
     private ProviderResult classify(int statusCode, JsonNode reply, UUID dispatchId) {
         String status = reply.path("status").asString("");
+
         String reference = reply.path("reference").asString("");
         String expectedReference = "sandbox-" + dispatchId;
 
@@ -117,12 +130,15 @@ public final class SandboxHttpNotificationProvider implements NotificationProvid
 
     private static HttpResponse.BodySubscriber<byte[]> limitedReply() {
         var bytes = new ByteArrayOutputStream();
+
         var subscriber = HttpResponse.BodySubscribers.ofByteArrayConsumer(chunk -> chunk.ifPresent(data -> {
             if (data.length > MAX_RESPONSE_BYTES - bytes.size()) {
                 throw new IllegalArgumentException("모의 공급자 응답이 허용 크기를 초과했습니다.");
             }
+
             bytes.writeBytes(data);
         }));
+
         return HttpResponse.BodySubscribers.mapping(subscriber, ignored -> bytes.toByteArray());
     }
 

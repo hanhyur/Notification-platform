@@ -13,6 +13,7 @@ public final class UuidInput {
         }
         try {
             UUID id = UUID.fromString(value);
+
             return id.toString().equalsIgnoreCase(value) ? Optional.of(id) : Optional.empty();
         } catch (IllegalArgumentException malformed) {
             return Optional.empty();

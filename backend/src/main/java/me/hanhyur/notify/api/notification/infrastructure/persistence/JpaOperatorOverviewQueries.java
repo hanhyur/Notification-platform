@@ -37,23 +37,29 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
     @Override
     public Dashboard dashboard(Instant from, Instant to, Instant now) {
         var counts = new EnumMap<NotificationStatus, Long>(NotificationStatus.class);
+
         for (var value : NotificationStatus.values()) {
             counts.put(value, 0L);
         }
         long totalCreated = 0;
         long pendingCount = 0;
         long oldestDueLagSeconds = 0;
+
         for (var row : statusCounts(from, to)) {
             counts.put(row.status(), row.inWindow());
+
             totalCreated += row.inWindow();
+
             if (PENDING.contains(row.status())) {
                 pendingCount += row.all();
+
                 if (row.earliestDueAt() != null) {
                     long lag = Duration.between(row.earliestDueAt(), now).getSeconds();
                     oldestDueLagSeconds = Math.max(oldestDueLagSeconds, lag);
                 }
             }
         }
+
         return new Dashboard(new Window(from, to), Collections.unmodifiableMap(counts), totalCreated,
                 pendingCount, oldestDueLagSeconds, now);
     }
@@ -75,6 +81,7 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
                         cb.count(notification), cb.least(dueAt)))
                 .where(cb.or(inWindow, status.in(PENDING)))
                 .groupBy(status);
+
         return entityManager.createQuery(query).getResultList();
     }
 
@@ -84,32 +91,40 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
         var query = cb.createQuery(NotificationSummary.class);
         var notification = query.from(NotificationJpaEntity.class);
         var dispatch = currentDispatch(cb, notification, NotificationOutboxJpaEntity.class);
+
         var createdAt = notification.<Instant>get("createdAt");
         var id = notification.<UUID>get("notificationId");
 
         var conditions = new ArrayList<Predicate>();
+
         if (filter.from() != null) {
             conditions.add(createdInWindow(cb, createdAt, filter.from(), filter.to()));
         }
+
         if (filter.customerId() != null) {
             conditions.add(cb.equal(notification.get("customerId"), filter.customerId()));
         }
+
         if (filter.channel() != null) {
             conditions.add(cb.equal(notification.get("channel"), filter.channel()));
         }
+
         if (!filter.statuses().isEmpty()) {
             conditions.add(notification.get("status").in(filter.statuses()));
         }
+
         if (beforeCreatedAt != null) {
             conditions.add(cb.or(cb.lessThan(createdAt, beforeCreatedAt),
                     cb.and(cb.equal(createdAt, beforeCreatedAt), cb.lessThan(id, beforeId))));
         }
+
         query.select(cb.construct(NotificationSummary.class, id, notification.get("customerId"),
                         notification.get("channel"), notification.get("recipient"), notification.get("status"),
                         createdAt, notification.get("updatedAt"), notification.get("scheduledAt"),
                         dispatch.get("availableAt"), notification.get("acceptedAt"), notification.get("completedAt")))
                 .where(conditions)
                 .orderBy(cb.desc(createdAt), cb.desc(id));
+
         return entityManager.createQuery(query).setMaxResults(limit).getResultList();
     }
 
@@ -120,6 +135,7 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
 
     private Instant ceilingToMicrosecond(Instant value) {
         Instant truncated = value.truncatedTo(ChronoUnit.MICROS);
+
         return truncated.equals(value) ? value : truncated.plus(1, ChronoUnit.MICROS);
     }
 
@@ -128,6 +144,7 @@ class JpaOperatorOverviewQueries implements OperatorOverviewQueries {
         var join = notification.join(entity, JoinType.LEFT);
         join.on(cb.equal(join.get("dispatchId"), notification.get("currentDispatchId")),
                 cb.equal(join.get("notificationId"), notification.get("notificationId")));
+
         return join;
     }
 

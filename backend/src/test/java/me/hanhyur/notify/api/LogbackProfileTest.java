@@ -40,8 +40,10 @@ class LogbackProfileTest {
         String console = runProfile(profile, "--logging.file.name=" + logFile);
 
         assertEvents(console);
+
         assertEquals(profile.equals("local"), console.contains("profile-debug-marker"));
         assertEquals(!profile.equals("test"), console.contains("root-info-marker"));
+
         assertFalse(Files.exists(logFile));
         assertFalse(Files.exists(directory.resolve("logs")));
     }
@@ -49,12 +51,17 @@ class LogbackProfileTest {
     @Test
     void productionWritesTheSameEventsToConsoleAndDefaultFile() throws Exception {
         String console = runProfile("prod");
+
         Path logFile = directory.resolve("logs/notification-platform.log");
 
         assertEvents(console);
+
         assertTrue(Files.isRegularFile(logFile), "운영 기본 경로에 로그 파일이 생성되어야 합니다.");
+
         assertEvents(Files.readString(logFile));
+
         assertFalse(console.contains("profile-debug-marker"));
+
         assertTrue(console.contains("root-info-marker"));
     }
 
@@ -65,17 +72,21 @@ class LogbackProfileTest {
                 "--logging.logback.rollingpolicy.max-file-size=1KB");
 
         assertTrue(Files.isRegularFile(logFile), "재정의한 경로에 운영 로그 파일이 생성되어야 합니다.");
+
         assertFalse(Files.exists(directory.resolve("logs/notification-platform.log")));
         List<Path> archives;
+
         try (var files = Files.walk(logFile.getParent())) {
             archives = files.filter(file -> file.getFileName().toString().endsWith(".gz")).toList();
         }
+
         StringBuilder archivedLogs = new StringBuilder();
         for (Path archive : archives) {
             try (var gzip = new GZIPInputStream(Files.newInputStream(archive))) {
                 archivedLogs.append(new String(gzip.readAllBytes(), StandardCharsets.UTF_8));
             }
         }
+
         assertTrue(archivedLogs.toString().contains(BEFORE_ROLLING),
                 "크기 제한을 넘긴 로그가 gzip 보관 파일에서 읽혀야 합니다.");
     }
@@ -93,19 +104,25 @@ class LogbackProfileTest {
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-Dfile.encoding=UTF-8", "-cp", classpath, Probe.class.getName(),
                 "--spring.config.location=classpath:/"));
+
         if (!profile.equals("default")) {
             command.add("--spring.profiles.active=" + profile);
         }
+
         command.addAll(List.of(properties));
+
         Path console = directory.resolve("console.txt");
         var builder = new ProcessBuilder(command).directory(directory.toFile())
                 .redirectErrorStream(true).redirectOutput(console.toFile());
         builder.environment().clear();
+
         Process process = builder.start();
         try {
             assertTrue(process.waitFor(30, TimeUnit.SECONDS), "로깅 테스트 JVM 실행 시간 초과");
+
             String output = Files.readString(console);
             assertEquals(0, process.exitValue(), output);
+
             return output;
         } finally {
             process.destroyForcibly();
@@ -120,11 +137,14 @@ class LogbackProfileTest {
                     .bannerMode(Banner.Mode.OFF).logStartupInfo(false).run(args)) {
                 Logger log = LoggerFactory.getLogger(Probe.class);
                 log.info("{} {}", BEFORE_ROLLING, "가".repeat(1024));
+
                 try (var ignored = MDC.putCloseable("requestId", REQUEST_ID)) {
                     log.info(REQUEST_MESSAGE);
                 }
+
                 log.info(BACKGROUND_MESSAGE);
                 log.debug("profile-debug-marker");
+
                 LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME).info("root-info-marker");
             } finally {
                 ((LoggerContext) LoggerFactory.getILoggerFactory()).stop();

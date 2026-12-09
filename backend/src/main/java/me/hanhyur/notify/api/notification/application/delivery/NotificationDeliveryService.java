@@ -66,6 +66,7 @@ public class NotificationDeliveryService {
         if (now.isBefore(notification.updatedAt().plus(recoveryDelay))) {
             throw new IllegalStateException("이미 맡은 작업자의 응답을 기다립니다.");
         }
+
         results.finish(event, new ProviderResult(ProviderResult.Outcome.UNKNOWN, null), now);
     }
 }

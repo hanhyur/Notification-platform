@@ -137,10 +137,13 @@ class ApiExceptionHandlerIntegrationTest {
                 .getHeader(RequestIdFilter.HEADER_NAME);
 
         assertNotNull(requestId);
+
         assertEquals(requestId, UUID.fromString(requestId).toString());
         assertEquals(requestId, mvcResult.getRequest()
                 .getAttribute(RequestIdFilter.ATTRIBUTE_NAME));
+
         result.andExpect(jsonPath("$.requestId").value(requestId));
+
         assertNull(MDC.get(RequestIdFilter.MDC_KEY));
     }
 

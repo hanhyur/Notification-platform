@@ -42,6 +42,7 @@ class IdempotentRegistrationServiceTest {
         String hash = command.fingerprint();
         var previous = new RegistrationReceipts.Receipt(hash, notificationId);
         when(requests.reserveOrGetExisting(CLIENT_OWNER, key, hash)).thenReturn(Optional.of(previous));
+
         Instant acceptedAt = SCHEDULED_AT.plusSeconds(2);
         var notification = new Notification(notificationId, UUID.randomUUID(), command.customerId(), command.channel(),
                 command.recipient(), command.title(), command.content(), NotificationStatus.ACCEPTED,
@@ -52,8 +53,11 @@ class IdempotentRegistrationServiceTest {
         var result = service.register(CLIENT, key, command);
 
         assertEquals(new RegistrationResult(current, true), result);
+
         verify(requests).reserveOrGetExisting(CLIENT_OWNER, key, hash);
+
         verifyNoMoreInteractions(requests);
+
         verifyNoInteractions(registration);
     }
 
@@ -62,6 +66,7 @@ class IdempotentRegistrationServiceTest {
         var original = command("주문 확인");
         var changed = command("주문 취소");
         String changedHash = changed.fingerprint();
+
         var previous = new RegistrationReceipts.Receipt(original.fingerprint(), notificationId);
         when(requests.reserveOrGetExisting(CLIENT_OWNER, key, changedHash)).thenReturn(Optional.of(previous));
 
@@ -69,7 +74,9 @@ class IdempotentRegistrationServiceTest {
                 () -> service.register(CLIENT, key, changed));
 
         verify(requests).reserveOrGetExisting(CLIENT_OWNER, key, changedHash);
+
         verifyNoMoreInteractions(requests);
+
         verifyNoInteractions(registration, details);
     }
 
@@ -77,10 +84,12 @@ class IdempotentRegistrationServiceTest {
     void replaysTheRequestUsingTheAuthenticatedOperatorAsItsOwner() {
         UUID operatorId = UUID.randomUUID();
         var owner = RegistrationOwner.operator(operatorId);
+
         var command = command("주문 확인");
         String hash = command.fingerprint();
         when(requests.reserveOrGetExisting(owner, key, hash))
                 .thenReturn(Optional.of(new RegistrationReceipts.Receipt(hash, notificationId)));
+
         var notification = new Notification(notificationId, UUID.randomUUID(), command.customerId(), command.channel(),
                 command.recipient(), command.title(), command.content(), NotificationStatus.UNKNOWN,
                 SCHEDULED_AT, SCHEDULED_AT.minusSeconds(60), SCHEDULED_AT, 1, 0, 2L);
@@ -90,6 +99,7 @@ class IdempotentRegistrationServiceTest {
         var result = service.registerAsOperator(operatorId, key, command);
 
         assertEquals(new RegistrationResult(current, true), result);
+
         verifyNoInteractions(registration);
     }
 

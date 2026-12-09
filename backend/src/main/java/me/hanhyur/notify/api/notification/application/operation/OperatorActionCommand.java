@@ -55,6 +55,7 @@ public record OperatorActionCommand(
         if (value.codePointCount(0, value.length()) >= 4) {
             return note.contains(value);
         }
+
         return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(value) + "(?![\\p{L}\\p{N}])")
                 .matcher(note).find();
     }

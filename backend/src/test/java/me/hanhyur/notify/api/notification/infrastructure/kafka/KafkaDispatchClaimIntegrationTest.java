@@ -130,6 +130,7 @@ class KafkaDispatchClaimIntegrationTest {
     @AfterEach
     void releaseLifecycleLogs() {
         notificationLogger.detachAppender(lifecycleAppender);
+
         lifecycleAppender.stop();
     }
 
@@ -140,9 +141,12 @@ class KafkaDispatchClaimIntegrationTest {
         Notification registered = registration.register(new RegisterNotificationCommand(
                 "customer-1001", Channel.EMAIL, "sample@example.com", "주문 안내", "주문이 접수되었습니다.", null));
         UUID id = registered.notificationId();
+
         NotificationOutboxEvent event = outbox.findPending(Instant.now(), 1).getFirst();
         assertEquals(id, event.notificationId());
+
         expectedDispatchId = event.dispatchId();
+
         assertStage("notification_registered", Level.INFO, event);
 
         String reference = "sandbox-" + event.dispatchId();
@@ -151,18 +155,26 @@ class KafkaDispatchClaimIntegrationTest {
         Attempt started;
         try {
             assertEquals(1, publication.publishPending(1));
+
             JsonNode request = received.get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
             assertEquals(event.dispatchId().toString(), request.get("dispatchId").asString());
             assertEquals(registered.recipient(), request.get("recipient").asString());
+
             Notification claimed = notifications.findById(id).orElseThrow();
+
             started = singleAttempt(id);
+
             assertEquals(NotificationStatus.SENDING, claimed.status());
             assertEquals(1L, claimed.version());
             assertEquals("STARTED", started.status());
             assertEquals(claimed.updatedAt(), started.startedAt());
+
             assertNull(started.finishedAt());
+
             assertStage("outbox_publication_recorded", Level.INFO, event);
+
             assertTrue(assertStage("dispatch_claimed", Level.INFO, event).committedClaim());
+
             assertEquals(3, lifecycleLogs.size());
         } finally {
             allowResponse.countDown();
@@ -170,8 +182,11 @@ class KafkaDispatchClaimIntegrationTest {
 
         await("공급자 응답과 발송 이력 저장").atMost(WAIT).until(() ->
                 notifications.findById(id).orElseThrow().status() == expected);
+
         Notification result = notifications.findById(id).orElseThrow();
+
         Attempt finished = singleAttempt(id);
+
         assertAll(
                 () -> assertEquals(2L, result.version()),
                 () -> assertEquals(started.id(), finished.id()),
@@ -184,9 +199,11 @@ class KafkaDispatchClaimIntegrationTest {
         );
 
         publisher.publish(event);
+
         awaitBothCommits();
         Level resultLevel = expected == NotificationStatus.ACCEPTED ? Level.INFO : Level.WARN;
         assertThat(assertStage("delivery_result_recorded", resultLevel, event).fields()).contains("status=" + expected);
+
         assertEquals(4, lifecycleLogs.size());
         assertEquals(result, notifications.findById(id).orElseThrow());
         assertEquals(finished, singleAttempt(id));
@@ -202,18 +219,26 @@ class KafkaDispatchClaimIntegrationTest {
                 "customer-1001", Channel.EMAIL, "sample@example.com", "주문 안내", "주문이 접수되었습니다.", null);
         registration.register(command);
         registration.register(command);
+
         var events = outbox.findPending(Instant.now(), 2);
         assertThat(events).hasSize(2);
+
         var first = events.getFirst();
         var second = events.getLast();
+
         var bothAtProvider = new CountDownLatch(2);
+
         var releaseFirst = new CountDownLatch(1);
+
         var releaseSecond = new CountDownLatch(1);
         var gates = Map.of(first.dispatchId(), releaseFirst, second.dispatchId(), releaseSecond);
+
         sandbox.server().createContext("/deliveries", exchange -> {
             try (exchange) {
                 UUID dispatchId = UUID.fromString(json.readTree(exchange.getRequestBody()).get("dispatchId").asString());
+
                 requests.incrementAndGet();
+
                 bothAtProvider.countDown();
                 try {
                     if (!gates.get(dispatchId).await(WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
@@ -221,11 +246,16 @@ class KafkaDispatchClaimIntegrationTest {
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
+
                     return;
                 }
+
                 byte[] body = json.writeValueAsBytes(Map.of("status", "ACCEPTED", "reference", "sandbox-" + dispatchId));
+
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
+
                 exchange.sendResponseHeaders(202, body.length);
+
                 exchange.getResponseBody().write(body);
             }
         });
@@ -233,30 +263,44 @@ class KafkaDispatchClaimIntegrationTest {
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()))) {
             var container = listeners.getListenerContainer("notificationDispatchClaim");
             assertNotNull(container);
+
             await("두 소비자에 각각 하나의 파티션 배정").atMost(WAIT).untilAsserted(() -> {
                 var assigned = container.getAssignmentsByClientId();
                 assertThat(assigned).hasSize(2);
+
                 assertThat(assigned.values()).allSatisfy(partitions -> assertThat(partitions).hasSize(1));
+
                 assertThat(container.getAssignedPartitions()).containsExactlyInAnyOrder(
                         new TopicPartition(topic, 0), new TopicPartition(topic, 1));
             });
+
             sendToPartition(first, 0);
             sendToPartition(second, 1);
+
             assertTrue(bothAtProvider.await(WAIT.toMillis(), TimeUnit.MILLISECONDS), "서로 다른 두 발송을 동시에 처리해야 합니다.");
+
             assertEquals("STARTED", singleAttempt(first.notificationId()).status());
             assertEquals("STARTED", singleAttempt(second.notificationId()).status());
+
             releaseFirst.countDown();
+
             await().atMost(WAIT).until(() -> committedOffset(admin, 0) == 1);
+
             assertEquals("ACCEPTED", singleAttempt(first.notificationId()).status());
             assertEquals(0L, committedOffset(admin, 1));
             assertEquals("STARTED", singleAttempt(second.notificationId()).status());
+
             releaseSecond.countDown();
+
             sendToPartition(second, 1);
+
             await().atMost(WAIT).until(() -> committedOffset(admin, 1) == 2);
+
             assertEquals("ACCEPTED", singleAttempt(second.notificationId()).status());
             assertEquals(2, requests.get());
         } finally {
             releaseFirst.countDown();
+
             releaseSecond.countDown();
         }
     }
@@ -269,6 +313,7 @@ class KafkaDispatchClaimIntegrationTest {
     private long committedOffset(Admin admin, int partition) throws Exception {
         var offsets = admin.listConsumerGroupOffsets(groupId).partitionsToOffsetAndMetadata().get(5, TimeUnit.SECONDS);
         var committed = offsets.get(new TopicPartition(topic, partition));
+
         return committed == null ? 0L : committed.offset();
     }
 
@@ -277,11 +322,16 @@ class KafkaDispatchClaimIntegrationTest {
     void rejectedRecordStaysUnclaimedAndIsRedeliveredWhenThePoolHasCapacity() throws Exception {
         var saved = registration.register(new RegisterNotificationCommand(
                 "customer-1001", Channel.EMAIL, "sample@example.com", "주문 안내", "주문이 접수되었습니다.", null));
+
         var event = outbox.findPending(Instant.now(), 1).getFirst();
         expectedDispatchId = event.dispatchId();
+
         configureProviderResponse(NotificationStatus.ACCEPTED, "sandbox-" + event.dispatchId());
+
         allowResponse.countDown();
+
         var bothBusy = new CountDownLatch(2);
+
         var releaseWorkers = new CountDownLatch(1);
         Runnable occupyWorker = () -> {
             bothBusy.countDown();
@@ -289,21 +339,31 @@ class KafkaDispatchClaimIntegrationTest {
                 assertTrue(releaseWorkers.await(WAIT.toMillis(), TimeUnit.MILLISECONDS));
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
+
                 throw new AssertionError(interrupted);
             }
         };
+
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()))) {
             workers.execute(occupyWorker);
             workers.execute(occupyWorker);
+
             assertTrue(bothBusy.await(WAIT.toMillis(), TimeUnit.MILLISECONDS));
+
             workers.execute(() -> {});
+
             sendToPartition(event, 0);
+
             assertTrue(scheduledForRedelivery.await(WAIT.toMillis(), TimeUnit.MILLISECONDS), "포화된 작업은 Kafka 재처리 대상으로 남아야 합니다.");
+
             assertEquals(0L, committedOffset(admin, 0));
             assertEquals(NotificationStatus.QUEUED, notifications.findById(saved.notificationId()).orElseThrow().status());
             assertEquals(0, requests.get());
+
             releaseWorkers.countDown();
+
             await().atMost(WAIT).until(() -> committedOffset(admin, 0) == 1L);
+
             assertEquals("ACCEPTED", singleAttempt(saved.notificationId()).status());
             assertEquals(1, requests.get());
         } finally {
@@ -315,12 +375,14 @@ class KafkaDispatchClaimIntegrationTest {
     void observeLifecycleLogs() {
         var reader = new TransactionTemplate(transactions);
         reader.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
         lifecycleAppender = new AppenderBase<>() {
             @Override
             protected void append(ILoggingEvent entry) {
                 if (entry.getFormattedMessage().startsWith("발송 이벤트 재시도 예정.")) {
                     scheduledForRedelivery.countDown();
                 }
+
                 var fields = List.of(entry.getFormattedMessage().split(" "));
                 String stage = fields.getFirst();
                 if (LIFECYCLE_STAGES.contains(stage)) {
@@ -336,17 +398,22 @@ class KafkaDispatchClaimIntegrationTest {
                 }
             }
         };
+
         lifecycleAppender.start();
+
         notificationLogger.addAppender(lifecycleAppender);
     }
 
     private LifecycleLog assertStage(String stage, Level level, NotificationOutboxEvent event) {
         var matching = lifecycleLogs.stream().filter(log -> log.stage().equals(stage)).toList();
         assertThat(matching).as(stage).hasSize(1);
+
         LifecycleLog log = matching.getFirst();
         assertEquals(level, log.level());
+
         assertThat(log.fields()).contains("notificationId=" + event.notificationId(),
                 "dispatchId=" + event.dispatchId(), "eventId=" + event.eventId());
+
         return log;
     }
 
@@ -357,6 +424,7 @@ class KafkaDispatchClaimIntegrationTest {
             await("중복 이벤트까지 소비 오프셋 커밋").atMost(WAIT).until(() -> {
                 var offsets = admin.listConsumerGroupOffsets(groupId)
                         .partitionsToOffsetAndMetadata().get(5, TimeUnit.SECONDS);
+
                 return offsets.values().stream().mapToLong(OffsetAndMetadata::offset).sum() == 2L;
             });
         }
@@ -366,10 +434,13 @@ class KafkaDispatchClaimIntegrationTest {
         sandbox.server().createContext("/deliveries", exchange -> {
             try (exchange) {
                 requests.incrementAndGet();
+
                 if (!"POST".equals(exchange.getRequestMethod())) {
                     exchange.sendResponseHeaders(405, -1);
+
                     return;
                 }
+
                 received.complete(json.readTree(exchange.getRequestBody()));
                 try {
                     if (!allowResponse.await(WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
@@ -377,12 +448,16 @@ class KafkaDispatchClaimIntegrationTest {
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
+
                     return;
                 }
                 if (expected == NotificationStatus.ACCEPTED) {
                     byte[] body = json.writeValueAsBytes(Map.of("status", "ACCEPTED", "reference", reference));
+
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
+
                     exchange.sendResponseHeaders(202, body.length);
+
                     exchange.getResponseBody().write(body);
                 } else {
                     exchange.sendResponseHeaders(503, -1);
@@ -422,6 +497,7 @@ class KafkaDispatchClaimIntegrationTest {
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.setExecutor(Thread::startVirtualThread);
             server.start();
+
             return new Sandbox(server);
         }
 

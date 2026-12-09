@@ -64,6 +64,7 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
         Map<String, Object> row = jdbc.sql("""
                 SELECT * FROM notification_outbox WHERE event_id = :id
                 """).param("id", expected.eventId()).query().singleRow();
+
         assertAll(
                 () -> assertEquals(expected.eventId(), row.get("event_id")),
                 () -> assertEquals(expected.notificationId(), row.get("notification_id")),
@@ -80,6 +81,7 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
     void rejectsDuplicateEventIdWithoutOverwriting() {
         NotificationOutboxEvent original = event(seedNotification());
         outboxRepository.insert(original);
+
         NotificationOutboxEvent duplicate = new NotificationOutboxEvent(
                 original.eventId(), original.notificationId(), UUID.randomUUID(),
                 original.generation(), original.occurredAt(), NOW.plusSeconds(120)
@@ -101,6 +103,7 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
     void rejectsSecondEventForTheSameDispatch() {
         NotificationOutboxEvent original = event(seedNotification());
         outboxRepository.insert(original);
+
         NotificationOutboxEvent duplicateDispatch = new NotificationOutboxEvent(
                 UUID.randomUUID(), original.notificationId(), original.dispatchId(),
                 original.generation(), original.occurredAt(), original.availableAt()
@@ -134,15 +137,18 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
     @Test
     void rollsBackWithCallerTransaction() {
         NotificationOutboxEvent event = event(seedNotification());
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
             outboxRepository.insert(event);
+
             assertEquals(1L, countEvents());
+
             status.setRollbackOnly();
         });
 
         assertEquals(0L, countEvents());
+
         assertTrue(notificationRepository.findById(event.notificationId()).isPresent());
     }
 
@@ -159,6 +165,7 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
 
         assertEquals("23503", sqlCause(failure).getSQLState());
         assertEquals(1L, countEvents());
+
         assertTrue(notificationRepository.findById(notification.notificationId()).isPresent());
     }
 
@@ -177,6 +184,7 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
                 "예약 안내", "예약이 접수되었습니다.", null
         );
         notificationRepository.insert(notification);
+
         return notification;
     }
 
@@ -202,6 +210,7 @@ class JpaNotificationOutboxRepositoryIntegrationTest {
                 return sql;
             }
         }
+
         throw new AssertionError("SQL 원인을 찾지 못했습니다.", failure);
     }
 }

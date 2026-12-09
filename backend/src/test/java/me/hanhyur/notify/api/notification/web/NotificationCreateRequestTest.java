@@ -29,6 +29,7 @@ class NotificationCreateRequestTest {
     @BeforeAll
     static void setUpValidator() {
         factory = Validation.buildDefaultValidatorFactory();
+
         validator = factory.getValidator();
     }
 

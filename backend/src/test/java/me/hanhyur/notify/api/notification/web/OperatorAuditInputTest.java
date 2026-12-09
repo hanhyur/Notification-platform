@@ -27,6 +27,7 @@ class OperatorAuditInputTest {
                     .isInstanceOfSatisfying(OperatorActionException.class, failure -> {
                         assertThat(failure.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
                         assertThat(failure.field()).isEqualTo("evidence");
+
                         assertThat(failure.getMessage()).doesNotContain("키9");
                     });
         }
@@ -46,6 +47,7 @@ class OperatorAuditInputTest {
                     .isInstanceOfSatisfying(OperatorActionException.class, failure -> {
                         assertThat(failure.code()).isEqualTo(ErrorCode.VALIDATION_FAILED);
                         assertThat(failure.field()).isEqualTo(field);
+
                         assertThat(failure.getMessage()).doesNotContain("01055551234");
                     });
         }

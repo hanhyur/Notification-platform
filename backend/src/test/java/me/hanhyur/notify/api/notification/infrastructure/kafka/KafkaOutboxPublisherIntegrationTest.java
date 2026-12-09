@@ -93,24 +93,30 @@ class KafkaOutboxPublisherIntegrationTest {
     @Timeout(45)
     void publishesARegisteredOutboxEventToKafkaAndCommitsCompletion() throws Exception {
         assertEquals("notification.dispatch.v1", topic);
+
         Map<String, Object> producerProperties = producerFactory.getConfigurationProperties();
         assertEquals("all", producerProperties.get(ProducerConfig.ACKS_CONFIG));
         assertEquals(StringSerializer.class,
                 producerProperties.get(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG));
         assertEquals(StringSerializer.class,
                 producerProperties.get(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG));
+
         createTopic();
+
         Notification notification = registrationService.register(new RegisterNotificationCommand(
                 "customer-1001", Channel.EMAIL, "sample@example.com",
                 "주문 안내", "주문이 접수되었습니다.", null
         ));
         Notification persistedNotification = notificationRepository.findById(
                 notification.notificationId()).orElseThrow();
+
         OutboxSnapshot before = outbox(notification.notificationId());
         assertNull(before.publishedAt());
 
         Instant startedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
         assertEquals(1, publicationService.publishPending(1));
+
         Instant finishedAt = Instant.now().plus(1, ChronoUnit.MICROS);
 
         try (KafkaConsumer<String, String> consumer = consumer()) {
@@ -121,14 +127,18 @@ class KafkaOutboxPublisherIntegrationTest {
             ConsumerRecord<String, String> record = receiveOne(consumer);
             assertEquals(topic, record.topic());
             assertEquals(notification.notificationId().toString(), record.key());
+
             assertEventPayload(before.event(), record.value());
         }
 
         OutboxSnapshot after = outbox(notification.notificationId());
         assertEquals(before.event(), after.event());
+
         assertNotNull(after.publishedAt());
+
         assertFalse(after.publishedAt().isBefore(startedAt));
         assertFalse(after.publishedAt().isAfter(finishedAt));
+
         assertEquals(persistedNotification, notificationRepository.findById(
                 notification.notificationId()).orElseThrow());
         assertEquals(0, publicationService.publishPending(1));
@@ -162,15 +172,18 @@ class KafkaOutboxPublisherIntegrationTest {
             ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(250));
             if (!records.isEmpty()) {
                 assertEquals(1, records.count());
+
                 return records.iterator().next();
             }
         }
+
         return fail("제한 시간 안에 Outbox Kafka 레코드를 수신하지 못했습니다.");
     }
 
     private void assertEventPayload(NotificationOutboxEvent event, String value) {
         JsonNode payload = objectMapper.readTree(value);
         assertTrue(payload.isObject());
+
         assertEquals(6, payload.size());
         assertEquals(Set.of(
                 "eventId", "notificationId", "dispatchId", "generation", "occurredAt", "availableAt"
@@ -178,16 +191,21 @@ class KafkaOutboxPublisherIntegrationTest {
         assertEquals(event.eventId().toString(), payload.path("eventId").asString());
         assertEquals(event.notificationId().toString(), payload.path("notificationId").asString());
         assertEquals(event.dispatchId().toString(), payload.path("dispatchId").asString());
+
         assertTrue(payload.path("generation").isIntegralNumber());
+
         assertEquals(event.generation(), payload.path("generation").intValue());
+
         assertUtcInstant(event.occurredAt(), payload.path("occurredAt"));
         assertUtcInstant(event.availableAt(), payload.path("availableAt"));
     }
 
     private void assertUtcInstant(Instant expected, JsonNode value) {
         assertTrue(value.isString());
+
         String timestamp = value.stringValue();
         assertTrue(timestamp.endsWith("Z"));
+
         assertEquals(expected, Instant.parse(timestamp));
     }
 
@@ -199,6 +217,7 @@ class KafkaOutboxPublisherIntegrationTest {
                 WHERE notification_id = :id
                 """).param("id", notificationId).query((rs, rowNum) -> {
             OffsetDateTime publishedAt = rs.getObject("published_at", OffsetDateTime.class);
+
             return new OutboxSnapshot(new NotificationOutboxEvent(
                     rs.getObject("event_id", UUID.class),
                     rs.getObject("notification_id", UUID.class),

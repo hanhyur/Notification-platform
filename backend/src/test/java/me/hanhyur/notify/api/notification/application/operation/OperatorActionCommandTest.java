@@ -25,17 +25,25 @@ class OperatorActionCommandTest {
         var notification = notification(NotificationStatus.UNKNOWN, 9);
         String evidence = "공급자 조회에서 해당 요청의 접수 기록을 확인했습니다.";
         var accepted = OperatorActionCommand.resolve(9, OperatorResolution.ACCEPTED, evidence);
+
         var notSent = OperatorActionCommand.resolve(9, OperatorResolution.NOT_SENT, evidence);
 
         accepted.requireApplicable(notification);
+
         notSent.requireApplicable(notification);
+
         var acceptedChange = NotificationTransition.resolveUnknown(notification, accepted.resolution(), AT.minusSeconds(1));
+
         var failedChange = NotificationTransition.resolveUnknown(notification, notSent.resolution(), AT);
+
         assertThat(acceptedChange.status()).isEqualTo(NotificationStatus.ACCEPTED);
         assertThat(acceptedChange.acceptedAt()).isEqualTo(AT);
         assertThat(failedChange.status()).isEqualTo(NotificationStatus.FAILED);
+
         assertThat(failedChange.acceptedAt()).isNull();
+
         assertThat(failedChange.completedAt()).isEqualTo(AT);
+
         assertThat(failedChange.nextDispatch()).isEmpty();
     }
 
@@ -46,6 +54,7 @@ class OperatorActionCommandTest {
         assertConflict(command, notification(NotificationStatus.FAILED, 9));
         var notification = notification(NotificationStatus.FAILED, 8);
         command.requireApplicable(notification);
+
         var change = NotificationTransition.retryManually(notification, AT);
         assertThat(change.status()).isEqualTo(NotificationStatus.QUEUED);
     }

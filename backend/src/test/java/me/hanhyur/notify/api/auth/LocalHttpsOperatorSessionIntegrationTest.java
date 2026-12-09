@@ -52,17 +52,21 @@ class LocalHttpsOperatorSessionIntegrationTest {
     @BeforeAll
     static void prepareCertificate() throws Exception {
         Path script = workspace.resolve("prepare-local-cert.sh");
+
         try (var input = LocalHttpsOperatorSessionIntegrationTest.class
                 .getResourceAsStream("/local-https/prepare-local-cert.sh")) {
             Files.copy(Objects.requireNonNull(input), script);
         }
+
         Path directory = Files.createDirectory(workspace.resolve("certificates"));
         var command = new ProcessBuilder("bash", script.toString(), directory.toString());
         command.environment().put("LOCAL_TLS_PASSWORD", KEYSTORE_PASSWORD);
+
         var process = command.redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start();
         try {
             assertThat(process.waitFor(60, TimeUnit.SECONDS)).as("로컬 인증서 생성 완료").isTrue();
+
             assertThat(process.exitValue()).as("로컬 인증서 생성 명령 종료 코드").isZero();
         } finally {
             process.destroyForcibly();
@@ -73,7 +77,9 @@ class LocalHttpsOperatorSessionIntegrationTest {
     static void configure(DynamicPropertyRegistry registry) {
         registry.add("LOCAL_TLS_KEYSTORE", () -> workspace.resolve("certificates/localhost.p12").toUri().toString());
         registry.add("LOCAL_TLS_PASSWORD", () -> KEYSTORE_PASSWORD);
+
         String hash = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8().encode(PASSWORD);
+
         registry.add("notification.auth.operators.orders.operator-id", OPERATOR::toString);
         registry.add("notification.auth.operators.orders.display-name", () -> "orders");
         registry.add("notification.auth.operators.orders.password-hash", () -> hash);
@@ -95,20 +101,27 @@ class LocalHttpsOperatorSessionIntegrationTest {
             String credentials = json.writeValueAsString(Map.of("username", "orders", "password", PASSWORD));
             var login = postWithCsrf(browser, "login", credentials);
             assertThat(login.statusCode()).isEqualTo(200);
+
             var issued = sessionCookie(login);
             assertThat(issued.getSecure()).as("로그인 세션 쿠키의 Secure 속성").isTrue();
+
             assertThat(issued.isHttpOnly()).isTrue();
+
             var session = send(browser, request("session").GET().build());
             assertThat(session.statusCode()).isEqualTo(200);
             assertThat(json.readTree(session.body()).get("operatorId").asString()).isEqualTo(OPERATOR.toString());
 
             var logout = postWithCsrf(browser, "logout", "");
             assertThat(logout.statusCode()).isEqualTo(204);
+
             var oldSession = request("session").header("Cookie", "SESSION=" + issued.getValue());
             assertThat(send(browser, oldSession.GET().build()).statusCode()).isEqualTo(401);
+
             var expired = sessionCookie(logout);
             assertThat(expired.getMaxAge()).isZero();
+
             assertThat(expired.isHttpOnly()).isTrue();
+
             assertThat(expired.getSecure()).as("로그아웃 만료 쿠키의 Secure 속성").isTrue();
         }
     }
@@ -116,22 +129,28 @@ class LocalHttpsOperatorSessionIntegrationTest {
     private static SSLContext localTrust() throws Exception {
         var trusted = KeyStore.getInstance("PKCS12");
         trusted.load(null, null);
+
         try (var pem = Files.newInputStream(workspace.resolve("certificates/localhost.pem"))) {
             trusted.setCertificateEntry("localhost", CertificateFactory.getInstance("X.509").generateCertificate(pem));
         }
+
         var managers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         managers.init(trusted);
+
         var context = SSLContext.getInstance("TLS");
         context.init(null, managers.getTrustManagers(), null);
+
         return context;
     }
 
     private HttpResponse<String> postWithCsrf(HttpClient browser, String path, String body) throws Exception {
         var csrf = send(browser, request("csrf").GET().build());
         assertThat(csrf.statusCode()).isEqualTo(200);
+
         var token = json.readTree(csrf.body());
         var post = request(path).header(token.get("headerName").asString(), token.get("token").asString())
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
+
         return send(browser, post.build());
     }
 

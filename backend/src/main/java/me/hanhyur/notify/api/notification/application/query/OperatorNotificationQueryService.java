@@ -30,6 +30,7 @@ public class OperatorNotificationQueryService {
     public OperatorOverviewQueries.Dashboard dashboard(Instant from, Instant to) {
         Instant now = clock.instant();
         var window = NotificationSearch.dashboardWindow(from, to, now);
+
         return overview.dashboard(window.from(), window.to(), now);
     }
 
@@ -40,6 +41,7 @@ public class OperatorNotificationQueryService {
         Instant reference = after == null ? clock.instant() : after.reference();
         var rows = overview.notifications(search.filter(reference), after == null ? null : after.time(),
                 after == null ? null : after.id(), size + 1);
+
         return QueryPage.from(rows, size, row -> cursors.encode(scope,
                 QueryCursors.Position.forNotification(row.createdAt(), row.notificationId(), reference)));
     }
@@ -53,8 +55,11 @@ public class OperatorNotificationQueryService {
     public QueryPage<OperatorNotificationHistory.Attempt> attempts(UUID notificationId, int size, String token) {
         var scope = new QueryCursors.Scope("attempts", notificationId);
         var after = cursors.decode(scope, token);
+
         requireNotification(notificationId);
+
         var rows = history.attempts(notificationId, after == null ? null : after.attemptNo(), size + 1);
+
         return QueryPage.from(rows, size, row -> cursors.encode(scope,
                 QueryCursors.Position.forAttempt(row.attemptNo(), row.attemptId())));
     }
@@ -63,9 +68,12 @@ public class OperatorNotificationQueryService {
     public QueryPage<OperatorNotificationHistory.Action> actions(UUID notificationId, int size, String token) {
         var scope = new QueryCursors.Scope("actions", notificationId);
         var after = cursors.decode(scope, token);
+
         requireNotification(notificationId);
+
         var rows = history.actions(notificationId, after == null ? null : after.time(),
                 after == null ? null : after.id(), size + 1);
+
         return QueryPage.from(rows, size, row -> cursors.encode(scope,
                 QueryCursors.Position.forAction(row.createdAt(), row.id())));
     }

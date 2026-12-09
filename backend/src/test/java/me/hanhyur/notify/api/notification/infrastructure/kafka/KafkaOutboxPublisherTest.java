@@ -42,6 +42,7 @@ class KafkaOutboxPublisherTest {
     @Test
     void sendsTheConfiguredTopicNotificationKeyAndOnlyTheSixEventFields() {
         NotificationOutboxEvent event = event();
+
         when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
                 .thenReturn(CompletableFuture.completedFuture(acknowledgement));
 
@@ -49,7 +50,9 @@ class KafkaOutboxPublisherTest {
 
         ArgumentCaptor<ProducerRecord<String, String>> record = ArgumentCaptor.captor();
         verify(kafka).send(record.capture());
+
         Map<?, ?> payload = json.readValue(record.getValue().value(), Map.class);
+
         assertAll(
                 () -> assertEquals(TOPIC, record.getValue().topic()),
                 () -> assertEquals(event.notificationId().toString(), record.getValue().key()),
@@ -67,18 +70,25 @@ class KafkaOutboxPublisherTest {
     @Test
     void waitsForAcknowledgementBeforeReturningSuccessfully() throws Exception {
         NotificationOutboxEvent event = event();
+
         CompletableFuture<SendResult<String, String>> pending = new CompletableFuture<>();
+
         CountDownLatch sent = new CountDownLatch(1);
+
         when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
                 .thenAnswer(invocation -> {
                     sent.countDown();
+
                     return pending;
                 });
+
         ExecutorService executor = Executors.newSingleThreadExecutor();
 
         try {
             Future<?> publication = executor.submit(() -> publisher.publish(event));
+
             assertTrue(sent.await(2, TimeUnit.SECONDS));
+
             assertThrows(TimeoutException.class,
                     () -> publication.get(100, TimeUnit.MILLISECONDS));
 
@@ -87,7 +97,9 @@ class KafkaOutboxPublisherTest {
             assertDoesNotThrow(() -> publication.get(2, TimeUnit.SECONDS));
         } finally {
             pending.complete(acknowledgement);
+
             executor.shutdownNow();
+
             assertTrue(executor.awaitTermination(2, TimeUnit.SECONDS));
         }
     }
@@ -121,6 +133,7 @@ class KafkaOutboxPublisherTest {
         CompletableFuture<SendResult<String, String>> pending = new CompletableFuture<>();
         when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
                 .thenReturn(pending);
+
         KafkaOutboxPublisher shortWaitPublisher =
                 new KafkaOutboxPublisher(kafka, json, TOPIC, Duration.ofMillis(25));
 
@@ -135,6 +148,7 @@ class KafkaOutboxPublisherTest {
     void restoresTheInterruptFlagAndPreservesTheInterruptionCause() {
         when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
                 .thenReturn(new CompletableFuture<>());
+
         Thread.currentThread().interrupt();
 
         try {
@@ -142,6 +156,7 @@ class KafkaOutboxPublisherTest {
                     () -> publisher.publish(event()));
 
             assertTrue(Thread.currentThread().isInterrupted());
+
             assertInstanceOf(InterruptedException.class, rootCause(failure));
         } finally {
             Thread.interrupted();
@@ -151,28 +166,34 @@ class KafkaOutboxPublisherTest {
     @Test
     void keepsTheSameKeyAndEventIdentityWhenRetryingAFailedPublication() {
         NotificationOutboxEvent event = event();
+
         when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
                 .thenReturn(CompletableFuture.failedFuture(
                         new IllegalStateException("첫 발행 실패")))
                 .thenReturn(CompletableFuture.completedFuture(acknowledgement));
+
         assertThrows(RuntimeException.class, () -> publisher.publish(event));
 
         assertDoesNotThrow(() -> publisher.publish(event));
 
         ArgumentCaptor<ProducerRecord<String, String>> records = ArgumentCaptor.captor();
         verify(kafka, times(2)).send(records.capture());
+
         List<ProducerRecord<String, String>> attempts = records.getAllValues();
         for (ProducerRecord<String, String> attempt : attempts) {
             Map<?, ?> payload = json.readValue(attempt.value(), Map.class);
+
             assertEquals(event.notificationId().toString(), attempt.key());
             assertEquals(event.eventId().toString(), payload.get("eventId"));
         }
+
         assertEquals(json.readTree(attempts.getFirst().value()),
                 json.readTree(attempts.getLast().value()));
     }
 
     private static NotificationOutboxEvent event() {
         Instant occurredAt = Instant.parse("2026-11-18T09:00:00.123456789Z");
+
         return new NotificationOutboxEvent(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 3,
                 occurredAt, occurredAt.plusSeconds(60)
@@ -184,6 +205,7 @@ class KafkaOutboxPublisherTest {
         while (cause.getCause() != null) {
             cause = cause.getCause();
         }
+
         return cause;
     }
 }

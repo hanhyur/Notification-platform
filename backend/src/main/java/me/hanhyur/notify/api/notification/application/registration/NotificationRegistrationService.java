@@ -45,6 +45,7 @@ public class NotificationRegistrationService {
         );
 
         repository.insert(notification);
+
         recordOutboxEvent(notification);
 
         return notification;

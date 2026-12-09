@@ -74,6 +74,7 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
     void recordsTheFirstReceiptTogetherWithItsReferenceAndCompletionTimes() {
         var event = registeredEvent();
         assertTrue(claims.tryClaim(event, START));
+
         var receipt = accepted(event);
 
         results.finish(event, receipt, FINISH);
@@ -81,6 +82,7 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
 
         assertEquals(new NotificationRow("ACCEPTED", FINISH, FINISH, FINISH, null, null, 2), notification(event));
         assertEquals(new Attempt("ACCEPTED", FINISH, receipt.reference(), null, null, null), attempt(event));
+
         assertTrue(publisher.findPending(FINISH, 10).isEmpty());
     }
 
@@ -93,17 +95,23 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
             Outcome outcome, String status, String attemptStatus, String category) {
         var event = registeredEvent();
         assertTrue(claims.tryClaim(event, START));
+
         results.finish(event, new ProviderResult(outcome, null), FINISH);
 
         var attempt = attempt(event);
         assertEquals(attemptStatus, attempt.status());
         assertEquals(FINISH, attempt.finished());
+
         assertNull(attempt.reference());
+
         assertEquals(category, attempt.category());
         assertEquals(category, attempt.code());
+
         assertNotNull(attempt.summary());
+
         assertEquals(new NotificationRow(status, FINISH, null, outcome == Outcome.UNKNOWN ? null : FINISH,
                 category, attempt.summary(), 2), notification(event));
+
         assertTrue(publisher.findPending(FINISH.plus(Duration.ofDays(1)), 10).isEmpty());
     }
 
@@ -111,40 +119,53 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
     void schedulesOnlyThreeRetriesAtTheContractDelaysAndThenClosesTheFourthAttempt() {
         var event = registeredEvent();
         Instant claimedAt = START;
+
         var rejection = new ProviderResult(Outcome.TRANSIENT_REJECTION, null);
+
         for (int delay : List.of(1, 5, 15)) {
             assertTrue(claims.tryClaim(event, claimedAt));
+
             Instant finished = claimedAt.plusSeconds(1);
             results.finish(event, rejection, finished);
             results.finish(event, rejection, finished.plusSeconds(1));
 
             assertEquals("REJECTED", attempt(event).status());
             assertEquals("TRANSIENT_CONFIRMED_NOT_ACCEPTED", attempt(event).category());
+
             var row = notification(event);
             assertEquals("RETRY_WAIT", row.status());
+
             assertNull(row.completed());
             assertNull(row.accepted());
+
             Instant due = finished.plus(Duration.ofMinutes(delay));
             assertTrue(publisher.findPending(due.minusSeconds(1), 10).isEmpty());
+
             var pending = publisher.findPending(due, 10);
             assertEquals(1, pending.size());
+
             var next = pending.getFirst();
             assertEquals(event.generation(), next.generation());
             assertEquals(event.notificationId(), next.notificationId());
+
             assertNotEquals(event.dispatchId(), next.dispatchId());
+
             assertEquals(due, next.availableAt());
+
             assertTrue(publisher.markPublished(next.eventId(), due));
             event = next;
             claimedAt = due;
         }
 
         assertTrue(claims.tryClaim(event, claimedAt));
+
         var finished = claimedAt.plusSeconds(1);
         results.finish(event, rejection, finished);
 
         assertEquals("FAILED", notification(event).status());
         assertEquals(finished, notification(event).completed());
         assertEquals(3, notifications.findById(event.notificationId()).orElseThrow().retryCount());
+
         assertTrue(publisher.findPending(finished.plus(Duration.ofDays(1)), 10).isEmpty());
     }
 
@@ -152,8 +173,11 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
     void aSuccessfulRetryClearsTheLastErrorAndPreservesTheEarlierRejectedAttempt() {
         var first = registeredEvent();
         assertTrue(claims.tryClaim(first, START));
+
         results.finish(first, new ProviderResult(Outcome.TRANSIENT_REJECTION, null), FINISH);
+
         var rejected = attempt(first);
+
         Instant due = FINISH.plusSeconds(60);
         var retry = publisher.findPending(due, 1).getFirst();
         assertTrue(claims.tryClaim(retry, due));
@@ -169,8 +193,11 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
     void requiresThePersistedEventAndTheCurrentlyStartedDispatch() {
         var event = registeredEvent();
         results.finish(event, accepted(event), FINISH);
+
         assertEquals("QUEUED", notification(event).status());
+
         assertTrue(claims.tryClaim(event, START));
+
         var other = registeredEvent();
         for (var stale : List.of(
                 new NotificationOutboxEvent(UUID.randomUUID(), event.notificationId(), event.dispatchId(),
@@ -183,12 +210,15 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
                         event.generation() + 1, START, START))) {
             results.finish(stale, accepted(stale), FINISH);
         }
+
         assertEquals("SENDING", notification(event).status());
         assertEquals("STARTED", attempt(event).status());
 
         jdbc.sql("delete from notification_delivery_attempts where dispatch_id = :id")
                 .param("id", event.dispatchId()).update();
+
         results.finish(event, accepted(event), FINISH);
+
         assertEquals("SENDING", notification(event).status());
     }
 
@@ -196,14 +226,18 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
     void rollsBackTheNotificationAttemptAndRetryOutboxTogether() {
         var event = registeredEvent();
         assertTrue(claims.tryClaim(event, START));
+
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             results.finish(event, new ProviderResult(Outcome.TRANSIENT_REJECTION, null), FINISH);
+
             assertEquals("RETRY_WAIT", notification(event).status());
+
             tx.setRollbackOnly();
         });
 
         assertEquals("STARTED", attempt(event).status());
         assertEquals("SENDING", notification(event).status());
+
         assertTrue(publisher.findPending(FINISH.plus(Duration.ofDays(1)), 10).isEmpty());
     }
 
@@ -211,24 +245,35 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
     void serializesConflictingResultsForOneDispatch() throws Exception {
         var event = registeredEvent();
         assertTrue(claims.tryClaim(event, START));
+
         var start = new CyclicBarrier(2);
+
         try (var pool = Executors.newFixedThreadPool(2)) {
             var success = pool.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
+
                 results.finish(event, accepted(event), FINISH);
+
                 return null;
             });
             var failure = pool.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
+
                 results.finish(event, new ProviderResult(Outcome.UNKNOWN, null), FINISH.plusSeconds(1));
+
                 return null;
             });
+
             success.get(10, TimeUnit.SECONDS);
+
             failure.get(10, TimeUnit.SECONDS);
         }
+
         var notification = notification(event);
         var attempt = attempt(event);
+
         assertTrue(List.of("ACCEPTED", "UNKNOWN").contains(notification.status()));
+
         assertEquals(notification.status(), attempt.status());
         assertEquals(notification.updated(), attempt.finished());
         assertEquals(2, notification.version());
@@ -243,12 +288,14 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
         @BeforeEach
         void captureLogs() {
             entries.start();
+
             logger.addAppender(entries);
         }
 
         @AfterEach
         void releaseLogs() {
             logger.detachAppender(entries);
+
             entries.stop();
         }
 
@@ -262,14 +309,20 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
         void logsOnlyTheCommittedStatusAndPublicIdentifiersOnce(Outcome outcome, String status, String level) {
             var event = registeredEvent();
             assertTrue(claims.tryClaim(event, START));
+
             var reply = outcome == Outcome.ACCEPTED ? accepted(event) : new ProviderResult(outcome, null);
+
             var logCountBeforeCommit = new AtomicInteger(-1);
 
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 results.finish(event, reply, FINISH);
+
                 tx.flush();
+
                 assertEquals(status, notification(event).status());
+
                 assertTrue(entries.list.isEmpty());
+
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
                     public void beforeCompletion() {
@@ -280,14 +333,18 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
 
             assertEquals(0, logCountBeforeCommit.get());
             assertEquals(1, entries.list.size());
+
             var entry = entries.list.getFirst();
             assertEquals(level, entry.getLevel().toString());
+
             assertThat(entry.getFormattedMessage().split(" ")).containsExactlyInAnyOrder(
                     "delivery_result_recorded", "notificationId=" + event.notificationId(),
                     "dispatchId=" + event.dispatchId(), "eventId=" + event.eventId(), "status=" + status);
+
             assertNull(entry.getThrowableProxy());
 
             results.finish(event, reply, FINISH.plusSeconds(5));
+
             assertEquals(1, entries.list.size());
         }
 
@@ -298,12 +355,16 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
 
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 results.finish(event, accepted(event), FINISH);
+
                 tx.flush();
+
                 assertEquals("ACCEPTED", notification(event).status());
+
                 tx.setRollbackOnly();
             });
 
             assertEquals("SENDING", notification(event).status());
+
             assertTrue(entries.list.isEmpty());
         }
     }
@@ -313,9 +374,12 @@ class JpaNotificationDeliveryResultRepositoryIntegrationTest {
                 "sample@example.com", "발송 안내", "예약 알림", NotificationStatus.QUEUED, null,
                 START, START, 1, 0, 0);
         notifications.insert(notification);
+
         var event = NotificationOutboxEvent.forRegistration(notification);
         writer.insert(event);
+
         assertTrue(publisher.markPublished(event.eventId(), START));
+
         return event;
     }
 

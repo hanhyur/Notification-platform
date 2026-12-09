@@ -65,6 +65,7 @@ class NotificationOperatorActionJpaEntity {
     NotificationOperatorActionJpaEntity(UUID notificationId, OperatorActionRecord entry) {
         this.id = entry.id();
         this.notificationId = notificationId;
+
         this.operatorId = entry.operatorId();
         this.action = entry.kind();
         this.reason = entry.reason();

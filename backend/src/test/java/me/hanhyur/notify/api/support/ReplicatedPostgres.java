@@ -45,17 +45,22 @@ public final class ReplicatedPostgres implements AutoCloseable {
             if (setup.getExitCode() != 0) {
                 throw new IllegalStateException("Primary replication setup failed: " + setup.getStderr());
             }
+
             replica.start();
+
             await().alias("PostgreSQL standby accepts read-only queries")
                     .atMost(Duration.ofSeconds(60))
                     .ignoreExceptionsInstanceOf(SQLException.class)
                     .until(this::replicaAcceptsReads);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+
             close();
+
             throw new IllegalStateException(interrupted);
         } catch (IOException | RuntimeException failure) {
             close();
+
             throw new IllegalStateException(failure);
         }
     }

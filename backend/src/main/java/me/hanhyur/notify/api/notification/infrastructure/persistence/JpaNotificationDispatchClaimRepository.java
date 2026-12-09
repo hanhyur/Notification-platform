@@ -27,6 +27,7 @@ public class JpaNotificationDispatchClaimRepository implements NotificationDispa
     public boolean tryClaim(NotificationOutboxEvent event, Instant now) {
         Objects.requireNonNull(event);
         Objects.requireNonNull(now);
+
         if (markSending(event, now) == 0) {
             return false;
         }
@@ -36,6 +37,7 @@ public class JpaNotificationDispatchClaimRepository implements NotificationDispa
                 .orElse(0);
         entityManager.persist(new NotificationDeliveryAttemptJpaEntity(
                 event.notificationId(), event.dispatchId(), lastAttemptNo + 1, now));
+
         return true;
     }
 

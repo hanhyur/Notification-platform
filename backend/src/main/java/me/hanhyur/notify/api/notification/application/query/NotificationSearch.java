@@ -64,6 +64,7 @@ public record NotificationSearch(
         }
 
         requireWindow(from, to, now);
+
         if (Duration.between(from, to).compareTo(Duration.ofDays(31)) > 0) {
             throw NotificationQueryException.invalid("from", "대시보드 조회 기간은 최대 31일입니다.");
         }
@@ -75,6 +76,7 @@ public record NotificationSearch(
         if (from == null && to == null) {
             return new OperatorOverviewQueries.Window(reference.atZone(SEOUL).minusMonths(3).toInstant(), reference);
         }
+
         requireWindow(from, to, reference);
 
         if (from.isBefore(to.atZone(SEOUL).minusMonths(3).toInstant())) {

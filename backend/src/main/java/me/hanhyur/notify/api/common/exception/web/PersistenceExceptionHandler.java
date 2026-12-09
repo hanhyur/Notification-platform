@@ -15,6 +15,7 @@ class PersistenceExceptionHandler {
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     ProblemDetail unavailable(HandlerMethod handler, HttpServletRequest request) {
         String detail = handler.getBeanType().getAnnotation(PersistenceFailureDetail.class).value();
+
         return ProblemResponse.of(ErrorCode.PERSISTENCE_UNAVAILABLE, detail, request);
     }
 }

@@ -32,6 +32,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail businessFailure(BusinessException failure, HttpServletRequest request) {
         Map<String, List<String>> fields = failure.field() == null
                 ? Map.of() : Map.of(failure.field(), List.of(failure.getMessage()));
+
         return ProblemResponse.of(failure.code(), failure.getMessage(), fields, request);
     }
 
@@ -45,12 +46,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         Map<String, List<String>> fieldErrors = new LinkedHashMap<>();
+
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             String message = Objects.requireNonNullElse(error.getDefaultMessage(), "입력값이 올바르지 않습니다.");
             fieldErrors.computeIfAbsent(error.getField(), key -> new ArrayList<>()).add(message);
         }
+
         var body = ProblemResponse.of(ErrorCode.VALIDATION_FAILED, "필드, 예약 범위 또는 기간 조건을 만족하지 않는다.",
                 fieldErrors, servletRequest(request));
+
         return handleExceptionInternal(ex, body, headers, HttpStatus.UNPROCESSABLE_CONTENT, request);
     }
 
@@ -59,6 +63,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         var body = ProblemResponse.of(ErrorCode.INVALID_REQUEST, "JSON 형식, query 또는 cursor 형식이 올바르지 않다.",
                 servletRequest(request));
+
         return handleExceptionInternal(ex, body, headers, status, request);
     }
 
@@ -67,6 +72,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpMediaTypeNotSupportedException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         var body = ProblemResponse.of(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "application/json 요청이 필요하다.",
                 servletRequest(request));
+
         return handleExceptionInternal(ex, body, headers, status, request);
     }
 

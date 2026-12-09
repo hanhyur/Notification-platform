@@ -62,7 +62,9 @@ class JpaOperatorActionStore implements OperatorActionStore {
     public void apply(UUID notificationId, NotificationTransition transition, OperatorActionRecord audit) {
         var notification = entityManager.getReference(NotificationJpaEntity.class, notificationId);
         notification.apply(transition);
+
         transition.nextDispatch().ifPresent(outbox::insert);
+
         entityManager.persist(new NotificationOperatorActionJpaEntity(notificationId, audit));
     }
 }

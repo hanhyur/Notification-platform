@@ -116,6 +116,7 @@ class JpaNotificationRepositoryIntegrationTest {
     void rejectsDuplicateIdWithoutOverwritingRow() {
         Notification original = sample();
         seed(original);
+
         Notification duplicate = new Notification(
                 original.notificationId(), UUID.randomUUID(),
                 "customer-other", Channel.SMS, "+821012345678",
@@ -148,8 +149,8 @@ class JpaNotificationRepositoryIntegrationTest {
     void flushesDuplicateFailureInsideCallerTransaction() {
         Notification original = sample();
         seed(original);
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
             try {
                 DataIntegrityViolationException failure = assertThrows(
@@ -240,12 +241,15 @@ class JpaNotificationRepositoryIntegrationTest {
     @Test
     void rollsBackWithCallerTransaction() {
         Notification expected = sample();
+
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
         assertThrows(IllegalStateException.class, () ->
                 transaction.executeWithoutResult(status -> {
                     repository.insert(expected);
+
                     assertTrue(repository.findById(expected.notificationId()).isPresent());
+
                     throw new IllegalStateException("rollback-check");
                 })
         );
@@ -277,9 +281,11 @@ class JpaNotificationRepositoryIntegrationTest {
         );
 
         repository.insert(expected);
+
         Notification actual = repository.findById(expected.notificationId()).orElseThrow();
 
         Instant storedNow = Instant.parse("2026-11-11T09:00:00.123457Z");
+
         assertAll(
                 () -> assertEquals(storedNow, actual.createdAt()),
                 () -> assertEquals(storedNow, actual.updatedAt()),
@@ -365,6 +371,7 @@ class JpaNotificationRepositoryIntegrationTest {
                 return sql;
             }
         }
+
         throw new AssertionError("SQL 예외 원인을 찾을 수 없습니다.", failure);
     }
 

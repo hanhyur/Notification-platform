@@ -81,8 +81,10 @@ class NotificationOutboxPublicationServiceIntegrationTest {
     @AfterEach
     void clearRows() {
         publicationRepository.failCompletionWith(null);
+
         publisher.attempts.clear();
         publisher.behavior = ignored -> {};
+
         jdbc.sql("DELETE FROM notification_outbox").update();
         jdbc.sql("DELETE FROM notifications").update();
     }
@@ -96,6 +98,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
         jdbc.sql("UPDATE notification_outbox SET published_at = :at WHERE event_id = :id")
                 .param("at", NOW.atOffset(ZoneOffset.UTC))
                 .param("id", previouslyPublished.eventId()).update();
+
         Notification original = notificationRepository.findById(boundary.notificationId())
                 .orElseThrow();
         publisher.behavior = event -> assertNull(publishedAt(event.eventId()));
@@ -105,7 +108,9 @@ class NotificationOutboxPublicationServiceIntegrationTest {
         assertEquals(List.of(past, boundary), publisher.attempts);
         assertEquals(NOW, publishedAt(past.eventId()));
         assertEquals(NOW, publishedAt(boundary.eventId()));
+
         assertNull(publishedAt(future.eventId()));
+
         assertEquals(original, notificationRepository.findById(boundary.notificationId())
                 .orElseThrow());
     }
@@ -113,6 +118,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
     @Test
     void leavesAnEventPendingWhenPublicationFails() {
         NotificationOutboxEvent event = seedEvent(NOW);
+
         IllegalStateException failure = new IllegalStateException("발행 성공 확인 실패");
         publisher.behavior = ignored -> { throw failure; };
 
@@ -120,6 +126,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
                 () -> service.publishPending(1)));
 
         assertNull(publishedAt(event.eventId()));
+
         assertEquals(List.of(event), publicationRepository.findPending(NOW, 1));
     }
 
@@ -128,6 +135,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
         NotificationOutboxEvent first = seedEvent(CREATED_AT);
         NotificationOutboxEvent second = seedEvent(CREATED_AT.plusSeconds(1));
         NotificationOutboxEvent third = seedEvent(CREATED_AT.plusSeconds(2));
+
         IllegalStateException failure = new IllegalStateException("두 번째 발행 실패");
         publisher.behavior = event -> {
             if (event.eventId().equals(second.eventId())) {
@@ -140,6 +148,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
 
         assertEquals(List.of(first, second), publisher.attempts);
         assertEquals(NOW, publishedAt(first.eventId()));
+
         assertNull(publishedAt(second.eventId()));
         assertNull(publishedAt(third.eventId()));
     }
@@ -147,6 +156,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
     @Test
     void retriesTheSameAcknowledgedEventAfterCompletionTransactionRollsBack() {
         NotificationOutboxEvent event = seedEvent(NOW);
+
         IllegalStateException failure = new IllegalStateException("완료 갱신 후 실패");
         publicationRepository.failCompletionWith(failure);
 
@@ -154,7 +164,9 @@ class NotificationOutboxPublicationServiceIntegrationTest {
                 () -> service.publishPending(1)));
 
         assertNull(publishedAt(event.eventId()));
+
         assertEquals(List.of(event), publicationRepository.findPending(NOW, 1));
+
         publicationRepository.failCompletionWith(null);
 
         assertEquals(1, service.publishPending(1));
@@ -165,10 +177,13 @@ class NotificationOutboxPublicationServiceIntegrationTest {
     @Test
     void logsTheRetriedEventWhenItsCompletionIsVisibleToAnotherTransaction() {
         var event = seedEvent(NOW);
+
         var reader = new TransactionTemplate(transactionManager);
         reader.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         record ObservedLog(Level level, String message, Instant publishedAt) {}
+
         var observed = new ArrayList<ObservedLog>();
+
         var appender = new AppenderBase<ILoggingEvent>() {
             @Override
             protected void append(ILoggingEvent entry) {
@@ -179,25 +194,36 @@ class NotificationOutboxPublicationServiceIntegrationTest {
                 }
             }
         };
+
         Logger logger = (Logger) LoggerFactory.getLogger(NotificationOutboxPublicationService.class);
+
         appender.start();
+
         logger.addAppender(appender);
         try {
             publicationRepository.failCompletionWith(new IllegalStateException("완료 기록 취소"));
+
             assertThrows(IllegalStateException.class, () -> service.publishPending(1));
+
             assertTrue(observed.isEmpty());
+
             assertNull(publishedAt(event.eventId()));
 
             publicationRepository.failCompletionWith(null);
+
             assertEquals(1, service.publishPending(1));
             assertEquals(List.of(event, event), publisher.attempts);
             assertEquals(1, observed.size());
+
             ObservedLog success = observed.getFirst();
             assertEquals(Level.INFO, success.level());
+
             assertTrue(List.of(success.message().split(" ")).contains("eventId=" + event.eventId()));
+
             assertEquals(NOW, success.publishedAt());
         } finally {
             logger.detachAppender(appender);
+
             appender.stop();
         }
     }
@@ -218,15 +244,17 @@ class NotificationOutboxPublicationServiceIntegrationTest {
     @Test
     void rejectsACallerTransactionBeforePublishingAnything() {
         NotificationOutboxEvent event = seedEvent(NOW);
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
             assertThrows(IllegalTransactionStateException.class,
                     () -> service.publishPending(1));
+
             status.setRollbackOnly();
         });
 
         assertTrue(publisher.attempts.isEmpty());
+
         assertNull(publishedAt(event.eventId()));
     }
 
@@ -236,6 +264,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
                 "예약 안내", "예약이 접수되었습니다.",
                 availableAt.equals(CREATED_AT) ? null : availableAt
         ));
+
         return jdbc.sql("""
                 SELECT event_id, notification_id, dispatch_id, generation, occurred_at, available_at
                 FROM notification_outbox WHERE notification_id = :id
@@ -254,6 +283,7 @@ class NotificationOutboxPublicationServiceIntegrationTest {
     private Instant publishedAt(UUID eventId) {
         Object value = jdbc.sql("SELECT published_at FROM notification_outbox WHERE event_id = :id")
                 .param("id", eventId).query().singleRow().get("published_at");
+
         return value == null ? null : ((Timestamp) value).toInstant();
     }
 
@@ -330,7 +360,9 @@ class NotificationOutboxPublicationServiceIntegrationTest {
         public void publish(NotificationOutboxEvent event) {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
                     "브로커 응답을 기다리는 동안 DB 트랜잭션을 유지하지 않아야 합니다.");
+
             attempts.add(event);
+
             behavior.accept(event);
         }
     }

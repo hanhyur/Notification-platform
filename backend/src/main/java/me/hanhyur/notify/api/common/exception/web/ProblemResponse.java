@@ -36,12 +36,14 @@ public final class ProblemResponse {
         problem.setProperty("code", code.name());
         problem.setProperty("fieldErrors", fieldErrors);
         problem.setProperty("requestId", request.getAttribute(RequestIdFilter.ATTRIBUTE_NAME));
+
         return problem;
     }
 
     private static ProblemDetail body(HttpStatus status, String title, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(title);
+
         return problem;
     }
 }

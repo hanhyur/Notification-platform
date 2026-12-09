@@ -48,7 +48,9 @@ class NotificationOutboxEventTest {
         NotificationOutboxEvent event = NotificationOutboxEvent.forRegistration(notification);
 
         assertNotNull(event.eventId());
+
         assertEquals(4, event.eventId().version());
+
         assertNotEquals(notification.notificationId(), event.eventId());
         assertNotEquals(notification.currentDispatchId(), event.eventId());
     }
@@ -58,9 +60,11 @@ class NotificationOutboxEventTest {
         Notification notification = notification(NOW, null);
 
         NotificationOutboxEvent first = NotificationOutboxEvent.forRegistration(notification);
+
         NotificationOutboxEvent second = NotificationOutboxEvent.forRegistration(notification);
 
         assertNotEquals(first.eventId(), second.eventId());
+
         assertEquals(first.dispatchId(), second.dispatchId());
     }
 
@@ -118,6 +122,7 @@ class NotificationOutboxEventTest {
         NotificationFactory factory = new NotificationFactory(
                 Clock.fixed(now, ZoneOffset.UTC), new NotificationSchedulePolicy()
         );
+
         return factory.create(
                 "customer-1001", Channel.EMAIL, "sample@example.com",
                 "예약 안내", "예약이 접수되었습니다.", scheduledAt

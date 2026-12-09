@@ -48,9 +48,11 @@ public record DeliveryDecision(NotificationStatus status, Failure failure, Durat
 
     private static DeliveryDecision retryOrFail(int retryCount) {
         var failure = Failure.TRANSIENT_CONFIRMED_NOT_ACCEPTED;
+
         if (retryCount == RETRY_DELAYS.size()) {
             return new DeliveryDecision(NotificationStatus.FAILED, failure, null);
         }
+
         return new DeliveryDecision(NotificationStatus.RETRY_WAIT, failure, RETRY_DELAYS.get(retryCount));
     }
 

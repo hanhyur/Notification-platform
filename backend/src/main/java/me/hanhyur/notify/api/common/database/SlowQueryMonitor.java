@@ -77,7 +77,9 @@ public final class SlowQueryMonitor {
         if (Boolean.TRUE.equals(publishing.get())) {
             return;
         }
+
         publishing.set(true);
+
         String invalidRequestId = alert.requestId() == null ? MDC.get("requestId") : null;
         if (invalidRequestId != null) {
             MDC.remove("requestId");
@@ -94,6 +96,7 @@ public final class SlowQueryMonitor {
             if (invalidRequestId != null) {
                 MDC.put("requestId", invalidRequestId);
             }
+
             publishing.remove();
         }
     }

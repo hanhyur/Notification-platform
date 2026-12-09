@@ -10,6 +10,7 @@ public record NotificationTransition(
 ) {
     public static NotificationTransition retryManually(Notification current, Instant requestedAt) {
         Instant at = noEarlierThan(requestedAt, current.updatedAt());
+
         return schedule(current, NotificationStatus.QUEUED, current.generation() + 1, 0, at, at, null);
     }
 
@@ -20,9 +21,11 @@ public record NotificationTransition(
     public static NotificationTransition finish(Notification current, DeliveryDecision decision,
                                                 Instant startedAt, Instant receivedAt) {
         Instant at = noEarlierThan(receivedAt, startedAt);
+
         if (decision.retryDelay() == null) {
             return withoutDispatch(current, decision.status(), at, decision.failure());
         }
+
         return schedule(current, decision.status(), current.generation(), current.retryCount() + 1,
                 at, at.plus(decision.retryDelay()), decision.failure());
     }
@@ -31,6 +34,7 @@ public record NotificationTransition(
                                                    int retryCount, Instant at, Instant due, DeliveryDecision.Failure failure) {
         var event = new NotificationOutboxEvent(UUID.randomUUID(), current.notificationId(), UUID.randomUUID(),
                 generation, at, due);
+
         return new NotificationTransition(status, event.dispatchId(), generation, retryCount, current.version() + 1,
                 at, failure, Optional.of(event));
     }

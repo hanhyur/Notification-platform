@@ -13,7 +13,9 @@ class QueryPageTest {
         var page = QueryPage.from(List.of("third", "second", "first"), 2, row -> "after-" + row);
 
         assertThat(page.items()).containsExactly("third", "second");
+
         assertThat(page.hasNext()).isTrue();
+
         assertThat(page.nextCursor()).isEqualTo("after-second");
     }
 
@@ -22,7 +24,9 @@ class QueryPageTest {
         var page = QueryPage.from(List.of("second", "first"), 2, row -> "after-" + row);
 
         assertThat(page.items()).containsExactly("second", "first");
+
         assertThat(page.hasNext()).isFalse();
+
         assertThat(page.nextCursor()).isNull();
     }
 }

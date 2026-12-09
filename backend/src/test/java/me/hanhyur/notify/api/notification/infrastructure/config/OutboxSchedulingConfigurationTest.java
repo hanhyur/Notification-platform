@@ -35,7 +35,9 @@ class OutboxSchedulingConfigurationTest {
     void doesNotRegisterScheduledWorkWhenPollingIsNotConfigured() {
         contextRunner.run(context -> {
             assertNull(context.getStartupFailure());
+
             assertTrue(scheduledTasks(context).isEmpty());
+
             verifyNoInteractions(service);
         });
     }
@@ -45,7 +47,9 @@ class OutboxSchedulingConfigurationTest {
         contextRunner.withPropertyValues("notification.outbox.polling.enabled=false")
                 .run(context -> {
                     assertNull(context.getStartupFailure());
+
                     assertTrue(scheduledTasks(context).isEmpty());
+
                     verifyNoInteractions(service);
                 });
     }
@@ -53,8 +57,11 @@ class OutboxSchedulingConfigurationTest {
     @Test
     void registersOneFixedDelayTaskWithTheConfiguredDelayAndBatchSize() {
         TaskScheduler taskScheduler = mock();
+
         ScheduledFuture<?> future = mock();
+
         when(taskScheduler.getClock()).thenReturn(Clock.systemUTC());
+
         doReturn(future).when(taskScheduler)
                 .scheduleWithFixedDelay(any(Runnable.class), any(Duration.class));
         doReturn(future).when(taskScheduler)
@@ -68,16 +75,20 @@ class OutboxSchedulingConfigurationTest {
                 .withBean(TaskScheduler.class, () -> taskScheduler)
                 .run(context -> {
                     assertNull(context.getStartupFailure());
+
                     List<ScheduledTask> scheduled = scheduledTasks(context);
                     assertEquals(1, scheduled.size());
+
                     FixedDelayTask task = assertInstanceOf(
                             FixedDelayTask.class, scheduled.getFirst().getTask());
                     assertEquals(Duration.ofSeconds(3), task.getIntervalDuration());
+
                     verifyNoInteractions(service);
 
                     task.getRunnable().run();
 
                     verify(service).publishPending(7);
+
                     verifyNoMoreInteractions(service);
                 });
     }
@@ -85,12 +96,16 @@ class OutboxSchedulingConfigurationTest {
     @Test
     void runsTheNextScheduledBatchAfterThePublicationServiceFails() {
         AtomicInteger calls = new AtomicInteger();
+
         CountDownLatch nextBatch = new CountDownLatch(1);
+
         when(service.publishPending(9)).thenAnswer(invocation -> {
             if (calls.incrementAndGet() == 1) {
                 throw new IllegalStateException("일시적인 Outbox 발행 실패");
             }
+
             nextBatch.countDown();
+
             return 0;
         });
 
@@ -103,13 +118,16 @@ class OutboxSchedulingConfigurationTest {
                     ThreadPoolTaskScheduler taskScheduler = new ThreadPoolTaskScheduler();
                     taskScheduler.setPoolSize(1);
                     taskScheduler.setThreadNamePrefix("outbox-scheduling-test-");
+
                     return taskScheduler;
                 })
                 .run(context -> {
                     assertNull(context.getStartupFailure());
+
                     assertTrue(nextBatch.await(5, TimeUnit.SECONDS),
                             "발행 실패 후 다음 예약 배치가 실행되어야 합니다.");
                     assertTrue(calls.get() >= 2);
+
                     verify(service, atLeast(2)).publishPending(9);
                 });
     }

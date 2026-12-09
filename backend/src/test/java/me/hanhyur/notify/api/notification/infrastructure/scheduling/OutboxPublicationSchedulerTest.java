@@ -25,6 +25,7 @@ class OutboxPublicationSchedulerTest {
         scheduler.publishBatch();
 
         verify(service).publishPending(BATCH_SIZE);
+
         verifyNoMoreInteractions(service);
     }
 
@@ -36,11 +37,13 @@ class OutboxPublicationSchedulerTest {
         assertSame(failure, assertThrows(IllegalStateException.class, scheduler::publishBatch));
 
         verify(service).publishPending(BATCH_SIZE);
+
         verifyNoMoreInteractions(service);
 
         assertDoesNotThrow(scheduler::publishBatch);
 
         verify(service, times(2)).publishPending(BATCH_SIZE);
+
         verifyNoMoreInteractions(service);
     }
 

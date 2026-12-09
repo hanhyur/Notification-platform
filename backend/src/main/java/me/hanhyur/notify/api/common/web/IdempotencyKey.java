@@ -13,6 +13,7 @@ public final class IdempotencyKey {
 
     public static UUID from(HttpServletRequest request) {
         String value = RequestHeaders.singleValue(request, "Idempotency-Key");
+
         return UuidInput.parse(value).orElseThrow(() ->
                 new BusinessException(ErrorCode.INVALID_REQUEST, "올바른 Idempotency-Key가 필요합니다."));
     }

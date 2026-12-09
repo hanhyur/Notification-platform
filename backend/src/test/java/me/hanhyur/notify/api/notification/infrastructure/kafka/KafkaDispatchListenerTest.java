@@ -39,8 +39,10 @@ class KafkaDispatchListenerTest {
                  "dispatchId":"00000000-0000-0000-0000-000000000003",
                  "generation":2,"occurredAt":"2026-11-19T09:30:00Z","availableAt":"2026-11-19T09:30:00Z"}
                 """;
+
         var event = new NotificationOutboxEvent(new UUID(0, 1), new UUID(0, 2), new UUID(0, 3), 2, NOW, NOW);
         listener.receive(record(event.notificationId().toString(), payload));
+
         verify(delivery).deliver(event, NOW);
     }
 
@@ -51,6 +53,7 @@ class KafkaDispatchListenerTest {
         listener.receive(record(event.notificationId().toString(), json.writeValueAsString(event)));
 
         verify(delivery).deliver(event, NOW);
+
         verifyNoMoreInteractions(delivery);
     }
 
@@ -58,21 +61,28 @@ class KafkaDispatchListenerTest {
     void returnsToTheContainerOnlyAfterTheSubmittedDeliveryFinishes() throws Exception {
         var submitted = new CompletableFuture<Runnable>();
         var controlled = new KafkaDispatchListener(json, delivery, clock, submitted::complete);
+
         var event = eventDueAt(NOW);
         var message = record(event.notificationId().toString(), json.writeValueAsString(event));
+
         try (var consumer = Executors.newVirtualThreadPerTaskExecutor()) {
             var returned = CompletableFuture.runAsync(() -> controlled.receive(message), consumer);
             try {
                 CompletableFuture.anyOf(submitted, returned).get(5, TimeUnit.SECONDS);
+
                 assertTrue(submitted.isDone(), "리스너가 발송 작업을 지정한 실행기에 넘겨야 합니다.");
+
                 verifyNoInteractions(delivery);
+
                 assertThrows(TimeoutException.class, () -> returned.get(100, TimeUnit.MILLISECONDS));
             } finally {
                 if (submitted.isDone()) {
                     submitted.join().run();
                 }
             }
+
             returned.get(5, TimeUnit.SECONDS);
+
             verify(delivery).deliver(event, NOW);
         }
     }
@@ -83,6 +93,7 @@ class KafkaDispatchListenerTest {
     void rejectsAnEventWithTheWrongKey(String key) {
         assertThrows(IllegalArgumentException.class,
                 () -> listener.receive(record(key, json.writeValueAsString(eventDueAt(NOW)))));
+
         verifyNoInteractions(delivery);
     }
 
@@ -93,7 +104,9 @@ class KafkaDispatchListenerTest {
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
                 () -> listener.receive(record(UUID.randomUUID().toString(), value)));
         assertFalse(failure.getMessage().contains("private-payload-marker"));
+
         assertNull(failure.getCause());
+
         verifyNoInteractions(delivery);
     }
 
@@ -103,6 +116,7 @@ class KafkaDispatchListenerTest {
         var record = record(event.notificationId().toString(), json.writeValueAsString(event));
 
         assertThrows(IllegalStateException.class, () -> listener.receive(record));
+
         verifyNoInteractions(delivery);
     }
 
@@ -110,14 +124,18 @@ class KafkaDispatchListenerTest {
     void propagatesAPersistenceFailureToTheKafkaContainer() {
         NotificationOutboxEvent event = eventDueAt(NOW.minusSeconds(1));
         var record = record(event.notificationId().toString(), json.writeValueAsString(event));
+
         var failure = new IllegalStateException("선점 저장 실패");
         doThrow(failure).when(delivery).deliver(event, NOW);
 
         try (var workers = new DispatchWorkerPool(1, 0)) {
             var asynchronousListener = new KafkaDispatchListener(json, delivery, clock, workers::execute);
+
             assertSame(failure, assertThrows(IllegalStateException.class, () -> asynchronousListener.receive(record)));
         }
+
         verify(delivery).deliver(event, NOW);
+
         verifyNoMoreInteractions(delivery);
     }
 

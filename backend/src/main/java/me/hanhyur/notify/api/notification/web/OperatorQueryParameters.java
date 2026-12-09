@@ -27,9 +27,11 @@ record OperatorQueryParameters(MultiValueMap<String, String> values) {
         if (supplied == null) {
             return null;
         }
+
         if (supplied.size() != 1 || supplied.getFirst() == null) {
             throw NotificationQueryException.malformed();
         }
+
         return supplied.getFirst();
     }
 
@@ -43,6 +45,7 @@ record OperatorQueryParameters(MultiValueMap<String, String> values) {
             if (size.signum() <= 0 || size.compareTo(BigInteger.valueOf(100)) > 0) {
                 throw NotificationQueryException.invalid("size", "페이지 크기는 1에서 100 사이여야 합니다.");
             }
+
             return size.intValueExact();
         } catch (NumberFormatException e) {
             throw NotificationQueryException.malformed();
@@ -54,6 +57,7 @@ record OperatorQueryParameters(MultiValueMap<String, String> values) {
         if (raw == null) {
             return null;
         }
+
         if (!TIMESTAMP.matcher(raw).matches()) {
             throw NotificationQueryException.malformed();
         }
@@ -66,13 +70,16 @@ record OperatorQueryParameters(MultiValueMap<String, String> values) {
 
     NotificationSearch search() {
         var view = enumValue(NotificationSearch.View.class, value("view"));
+
         String customerId = value("customerId");
         if (customerId != null && customerId.indexOf(0) >= 0) {
             throw NotificationQueryException.invalid("customerId", "고객 번호에 널 문자를 사용할 수 없습니다.");
         }
+
         if (customerId != null && (customerId.isEmpty() || customerId.codePointCount(0, customerId.length()) > 100)) {
             throw NotificationQueryException.invalid("customerId", "고객 번호는 1자에서 100자 사이여야 합니다.");
         }
+
         return new NotificationSearch(view == null ? NotificationSearch.View.HISTORY : view, customerId,
                 enumValue(Channel.class, value("channel")), statuses(), instant("from"), instant("to"));
     }
@@ -82,12 +89,15 @@ record OperatorQueryParameters(MultiValueMap<String, String> values) {
         if (raw == null) {
             return Set.of();
         }
+
         var statuses = EnumSet.noneOf(NotificationStatus.class);
+
         for (String name : raw.split(",", -1)) {
             if (!statuses.add(enumValue(NotificationStatus.class, name))) {
                 throw NotificationQueryException.malformed();
             }
         }
+
         return statuses;
     }
 

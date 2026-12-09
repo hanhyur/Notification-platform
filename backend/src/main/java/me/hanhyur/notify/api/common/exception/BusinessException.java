@@ -13,6 +13,7 @@ public class BusinessException extends RuntimeException {
 
     protected BusinessException(ErrorCode code, String detail, String field) {
         super(detail);
+
         this.code = Objects.requireNonNull(code);
         this.field = field;
     }

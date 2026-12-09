@@ -34,6 +34,7 @@ class OperatorSecurityConfiguration {
     AuthenticationManager operatorAuthentication(OperatorAccounts accounts) {
         var provider = new DaoAuthenticationProvider(accounts);
         provider.setPasswordEncoder(Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8());
+
         return new ProviderManager(provider);
     }
 
@@ -70,6 +71,7 @@ class OperatorSecurityConfiguration {
                                 problems.write(request, response, OperatorProblemWriter.Reason.UNAUTHENTICATED))
                         .accessDeniedHandler((request, response, ex) -> {
                             boolean login = "/api/v1/auth/login".equals(request.getServletPath());
+
                             var current = SecurityContextHolder.getContext().getAuthentication();
                             boolean signedIn = current != null && current.getPrincipal() instanceof OperatorSession;
                             problems.write(request, response, login || signedIn

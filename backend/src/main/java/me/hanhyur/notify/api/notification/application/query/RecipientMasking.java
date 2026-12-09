@@ -13,6 +13,7 @@ final class RecipientMasking {
                 if (at < 1) {
                     yield "***";
                 }
+
                 int first = recipient.offsetByCodePoints(0, 1);
                 String prefix = first < at ? recipient.substring(0, first) : "";
                 yield prefix + "***" + recipient.substring(at);
@@ -20,6 +21,7 @@ final class RecipientMasking {
             case SMS -> "***" + recipient.substring(Math.max(0, recipient.length() - 4));
             case KAKAOTALK -> "***";
         };
+
         return masked.equals(recipient) ? "•••" : masked;
     }
 }

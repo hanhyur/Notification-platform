@@ -49,19 +49,23 @@ class NotificationDeliveryServiceTest {
     @BeforeEach
     void captureLogs() {
         entries.start();
+
         logger.addAppender(entries);
     }
 
     @AfterEach
     void releaseLogs() {
         logger.detachAppender(entries);
+
         entries.stop();
     }
 
     @Test
     void sendsOnlyAfterClaimAndRecordsTheTimeOfTheReply() {
         Notification notification = notification(NotificationStatus.SENDING, event.dispatchId());
+
         var reply = new ProviderResult(ProviderResult.Outcome.ACCEPTED, "sandbox-" + event.dispatchId());
+
         when(claims.tryClaim(event, START)).thenReturn(true);
         when(notifications.findById(event.notificationId())).thenReturn(Optional.of(notification));
         when(provider.send(notification)).thenReturn(reply);
@@ -70,21 +74,27 @@ class NotificationDeliveryServiceTest {
 
         var order = inOrder(claims, provider, results);
         order.verify(claims).tryClaim(event, START);
+
         order.verify(provider).send(notification);
+
         order.verify(results).finish(event, reply, FINISH);
+
         assertOnlyClaimLog();
     }
 
     @Test
     void recordsTheClaimBeforeALookupThatFails() {
         var failure = new IllegalStateException("알림 조회 실패");
+
         when(claims.tryClaim(event, START)).thenReturn(true);
+
         when(notifications.findById(event.notificationId())).thenAnswer(invocation -> {
             assertOnlyClaimLog();
             throw failure;
         });
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> delivery.deliver(event, START)));
+
         verifyNoInteractions(provider, results);
     }
 
@@ -94,7 +104,9 @@ class NotificationDeliveryServiceTest {
         when(claims.tryClaim(event, START)).thenThrow(failure);
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> delivery.deliver(event, START)));
+
         assertThat(claimLogs()).isEmpty();
+
         verifyNoInteractions(notifications, provider, results);
     }
 
@@ -102,27 +114,36 @@ class NotificationDeliveryServiceTest {
     void yieldsToAnotherWorkerWhileItsReplyMayStillArrive() {
         when(notifications.findById(event.notificationId()))
                 .thenReturn(Optional.of(notification(NotificationStatus.SENDING, event.dispatchId())));
+
         assertThrows(IllegalStateException.class, () -> delivery.deliver(event, START.plus(RECOVERY_DELAY).minusMillis(1)));
+
         assertThat(claimLogs()).isEmpty();
+
         verifyNoInteractions(provider, results);
     }
 
     @Test
     void aReplayAfterFailureToSaveTheReplyCannotSendAgain() {
         Notification notification = notification(NotificationStatus.SENDING, event.dispatchId());
+
         var reply = new ProviderResult(ProviderResult.Outcome.ACCEPTED, "sandbox-" + event.dispatchId());
+
         when(claims.tryClaim(event, START)).thenReturn(true);
         when(notifications.findById(event.notificationId())).thenReturn(Optional.of(notification));
         when(provider.send(notification)).thenReturn(reply);
+
         var failure = new IllegalStateException("결과 저장 실패");
         doThrow(failure).when(results).finish(event, reply, FINISH);
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> delivery.deliver(event, START)));
+
         Instant redelivery = START.plus(RECOVERY_DELAY);
         delivery.deliver(event, redelivery);
 
         verify(provider, times(1)).send(notification);
+
         verify(results).finish(event, new ProviderResult(ProviderResult.Outcome.UNKNOWN, null), redelivery);
+
         assertOnlyClaimLog();
     }
 
@@ -135,7 +156,9 @@ class NotificationDeliveryServiceTest {
         for (int i = 0; i < 3; i++) {
             delivery.deliver(event, FINISH);
         }
+
         assertThat(claimLogs()).isEmpty();
+
         verifyNoInteractions(provider, results);
     }
 
@@ -148,9 +171,11 @@ class NotificationDeliveryServiceTest {
     private void assertOnlyClaimLog() {
         assertThat(claimLogs()).singleElement().satisfies(entry -> {
             assertThat(entry.getLevel()).isEqualTo(Level.INFO);
+
             assertThat(entry.getFormattedMessage().split(" ")).containsExactlyInAnyOrder(
                     "dispatch_claimed", "notificationId=" + event.notificationId(),
                     "dispatchId=" + event.dispatchId(), "eventId=" + event.eventId());
+
             assertThat(entry.getThrowableProxy()).isNull();
         });
     }

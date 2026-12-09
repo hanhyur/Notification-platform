@@ -24,6 +24,7 @@ final class CsrfHeaderHandler implements CsrfTokenRequestHandler {
         if (RequestHeaders.singleValue(request, token.getHeaderName()) == null) {
             return null;
         }
+
         return maskedTokenHandler.resolveCsrfTokenValue(request, token);
     }
 }

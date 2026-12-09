@@ -82,6 +82,7 @@ class IntegrationNotificationRegistrationTest {
     @BeforeEach
     void startFreshRateWindow() {
         now = START.plus(Duration.ofHours(TEST_HOUR.getAndIncrement()));
+
         when(clock.instant()).thenReturn(now);
     }
 
@@ -98,17 +99,25 @@ class IntegrationNotificationRegistrationTest {
     @Test
     void commitsOneNotificationAndOutboxAndReplaysTheSameLogicalRequest() throws Exception {
         when(clock.instant()).thenReturn(now.plusNanos(123456789));
+
         String key = UUID.randomUUID().toString();
         var first = send(request(ORDERS, key, BODY));
         var detail = accepted(first, false);
         assertThat(detail.get("status").asString()).isEqualTo("QUEUED");
         assertThat(detail.get("customerId").asString()).isEqualTo("order-customer");
+
         assertThat(detail.get("recipientMasked").asString()).contains("*");
+
         assertThat(first.body()).doesNotContain("sample@example.com", ORDERS);
+
         assertThat(detail.has("recipient")).isFalse();
+
         assertThat(detail.get("allowedActions").isArray()).isTrue();
+
         assertThat(detail.get("allowedActions").size()).isZero();
+
         UUID.fromString(detail.get("currentDispatchId").asString());
+
         assertThat(detail.get("scheduledAt").isNull()).isTrue();
 
         String equivalentBody = """
@@ -117,7 +126,9 @@ class IntegrationNotificationRegistrationTest {
                 """;
         var replay = send(request(ORDERS, key, equivalentBody));
         assertEquals(detail, accepted(replay, true));
+
         assertThat(header(replay, "X-Request-ID")).isNotEqualTo(header(first, "X-Request-ID"));
+
         assertRows(1);
     }
 
@@ -125,35 +136,43 @@ class IntegrationNotificationRegistrationTest {
     void scopesAKeyToTheAuthenticatedClientAndRejectsDifferentContentWithinThatClient() throws Exception {
         String key = UUID.randomUUID().toString();
         var first = accepted(send(request(ORDERS, key, BODY)), false);
+
         String different = BODY.replace("주문 안내", "결제 안내");
         assertProblem(send(request(ORDERS, key, different)), 409, "STATE_OR_VERSION_CONFLICT");
         var second = accepted(send(request(PAYMENTS, key, different)), false);
         assertThat(first.get("notificationId")).isNotEqualTo(second.get("notificationId"));
+
         assertRows(2);
     }
 
     @Test
     void returnsTheLatestResultEvenAfterTheOriginalScheduledTime() throws Exception {
         String key = UUID.randomUUID().toString();
+
         Instant scheduled = now.plusSeconds(60);
         String offsetTime = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(scheduled.atOffset(ZoneOffset.ofHours(9)));
         String submitted = scheduledBody(offsetTime);
         var first = accepted(send(request(ORDERS, key, submitted)), false);
         assertThat(first.get("status").asString()).isEqualTo("SCHEDULED");
         assertThat(first.get("scheduledAt").asString()).isEqualTo(scheduled.toString());
+
         Instant finished = scheduled.plusSeconds(60);
         var event = outbox.findPending(finished, 1).getFirst();
         assertTrue(claims.tryClaim(event, finished));
+
         results.finish(event, new ProviderResult(ProviderResult.Outcome.ACCEPTED,
                 "sandbox-" + event.dispatchId()), finished);
 
         when(clock.instant()).thenReturn(finished);
+
         var replay = accepted(send(request(ORDERS, key, scheduledBody(scheduled.toString()))), true);
         assertEquals(first.get("notificationId"), replay.get("notificationId"));
+
         assertThat(replay.get("status").asString()).isEqualTo("ACCEPTED");
         assertThat(replay.get("version").asLong()).isEqualTo(2);
         assertThat(replay.get("acceptedAt").asString()).isEqualTo(finished.toString());
         assertThat(replay.get("completedAt").asString()).isEqualTo(finished.toString());
+
         assertRows(1);
     }
 
@@ -161,22 +180,30 @@ class IntegrationNotificationRegistrationTest {
     void replayIncludesThePendingRetryTimeAndOriginalFailureReason() throws Exception {
         HttpRequest input = request(ORDERS, UUID.randomUUID().toString(), BODY);
         var first = accepted(send(input), false);
+
         var event = outbox.findPending(now, 1).getFirst();
         assertTrue(outbox.markPublished(event.eventId(), now));
         assertTrue(claims.tryClaim(event, now));
+
         Instant finished = now.plusSeconds(1);
         results.finish(event, new ProviderResult(ProviderResult.Outcome.TRANSIENT_REJECTION, null), finished);
 
         when(clock.instant()).thenReturn(finished);
+
         var replay = accepted(send(input), true);
         assertEquals(first.get("notificationId"), replay.get("notificationId"));
+
         assertThat(replay.get("currentDispatchId")).isNotEqualTo(first.get("currentDispatchId"));
+
         assertThat(replay.get("status").asString()).isEqualTo("RETRY_WAIT");
         assertThat(replay.get("retryCount").asInt()).isEqualTo(1);
         assertThat(replay.get("nextAttemptAt").asString()).isEqualTo(finished.plusSeconds(60).toString());
         assertThat(replay.get("lastErrorCode").asString()).isEqualTo("TRANSIENT_CONFIRMED_NOT_ACCEPTED");
+
         assertThat(replay.get("errorSummary").asString()).isNotBlank();
+
         assertThat(replay.get("completedAt").isNull()).isTrue();
+
         assertEquals(2L, jdbc.sql("select count(*) from notification_outbox").query(Long.class).single());
     }
 
@@ -185,12 +212,17 @@ class IntegrationNotificationRegistrationTest {
         HttpRequest sameRequest = request(ORDERS, UUID.randomUUID().toString(), BODY);
         var first = HTTP.sendAsync(sameRequest, HttpResponse.BodyHandlers.ofString());
         var second = HTTP.sendAsync(sameRequest, HttpResponse.BodyHandlers.ofString());
+
         var a = first.get(20, TimeUnit.SECONDS);
+
         var b = second.get(20, TimeUnit.SECONDS);
         assertThat(List.of(a.statusCode(), b.statusCode())).containsExactly(202, 202);
+
         assertThat(List.of(header(a, "Idempotent-Replayed"), header(b, "Idempotent-Replayed")))
                 .containsExactlyInAnyOrder("true", "false");
+
         assertThat(header(a, "Location")).isEqualTo(header(b, "Location"));
+
         assertRows(1);
     }
 
@@ -220,17 +252,20 @@ class IntegrationNotificationRegistrationTest {
         assertProblem(send(request(ORDERS, key, "{")), 400, "INVALID_REQUEST");
         var invalid = assertProblem(send(request(ORDERS, key, "{}")), 422, "VALIDATION_FAILED");
         assertThat(invalid.get("fieldErrors").has("recipient")).isTrue();
+
         assertRows(0);
     }
 
     @Test
     void rejectsUnknownFieldsAndWrongJsonTypesBeforeRegistration() throws Exception {
         String key = UUID.randomUUID().toString();
+
         for (String body : List.of(BODY.replace("}", ",\"extra\":true}"),
                 BODY.replace("}", ",\"scheduledAt\":1800000000}"),
                 BODY.replace("\"주문 안내\"", "42"))) {
             assertProblem(send(request(ORDERS, key, body)), 400, "INVALID_REQUEST");
         }
+
         assertRows(0);
     }
 
@@ -246,15 +281,18 @@ class IntegrationNotificationRegistrationTest {
     @Test
     void aFailedOutboxInsertRollsBackTheKeyAndAllowsTheSameRequestToSucceed() throws Exception {
         HttpRequest input = request(ORDERS, UUID.randomUUID().toString(), BODY);
+
         jdbc.sql("alter table notification_outbox add constraint fail_test_insert check (false) not valid").update();
         try {
             var failure = assertProblem(send(input), 503, "PERSISTENCE_UNAVAILABLE");
             assertThat(failure.get("detail").asString())
                     .isEqualTo("DB에 요청을 안전하게 기록할 수 없어 접수 여부를 확인할 수 없습니다. 같은 키로 다시 요청하세요.");
+
             assertRows(0);
         } finally {
             jdbc.sql("alter table notification_outbox drop constraint fail_test_insert").update();
         }
+
         accepted(send(input), false);
         assertRows(1);
     }
@@ -266,11 +304,16 @@ class IntegrationNotificationRegistrationTest {
         for (int i = 0; i < REQUESTS_PER_MINUTE; i++) {
             assertEquals(400, send(invalid).statusCode());
         }
+
         var limited = send(invalid);
         assertProblem(limited, 429, "RATE_LIMITED");
+
         assertThat(Integer.parseInt(header(limited, "Retry-After"))).isPositive();
+
         assertProblem(send(request(PAYMENTS, key, "{")), 400, "INVALID_REQUEST");
+
         when(clock.instant()).thenReturn(now.plusSeconds(60));
+
         assertProblem(send(invalid), 400, "INVALID_REQUEST");
         assertRows(0);
     }
@@ -286,6 +329,7 @@ class IntegrationNotificationRegistrationTest {
         if (apiKey != null) {
             request.header("X-API-Key", apiKey);
         }
+
         if (idempotencyKey != null) {
             request.header("Idempotency-Key", idempotencyKey);
         }
@@ -298,25 +342,32 @@ class IntegrationNotificationRegistrationTest {
 
     private JsonNode accepted(HttpResponse<String> response, boolean replayed) {
         assertEquals(202, response.statusCode());
+
         JsonNode detail = json.readTree(response.body());
         UUID id = UUID.fromString(detail.get("notificationId").asString());
         assertThat(header(response, "Location")).isEqualTo("/api/v1/notifications/" + id);
         assertThat(header(response, "Idempotent-Replayed")).isEqualTo(Boolean.toString(replayed));
         assertThat(header(response, "Cache-Control")).isEqualTo("no-store");
+
         UUID.fromString(header(response, "X-Request-ID"));
+
         return detail;
     }
 
     private JsonNode assertProblem(HttpResponse<String> response, int status, String code) {
         assertEquals(status, response.statusCode());
+
         assertThat(header(response, "Content-Type")).startsWith("application/problem+json");
+
         JsonNode problem = json.readTree(response.body());
         assertThat(problem.get("status").asInt()).isEqualTo(status);
         assertThat(problem.get("code").asString()).isEqualTo(code);
         assertThat(problem.get("requestId").asString()).isEqualTo(header(response, "X-Request-ID"));
         assertThat(problem.get("instance").asString()).isEqualTo(PATH);
         assertThat(header(response, "Cache-Control")).isEqualTo("no-store");
+
         assertThat(response.body()).doesNotContain(ORDERS, PAYMENTS, "sample@example.com");
+
         return problem;
     }
 

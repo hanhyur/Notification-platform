@@ -28,8 +28,10 @@ final class SignedQueryCursors implements QueryCursors {
     SignedQueryCursors(JsonMapper json, @Value("${notification.query.cursor-signing-key:}") String configuredKey) {
         this.json = json;
         byte[] bytes;
+
         if (configuredKey.isEmpty()) {
             bytes = new byte[32];
+
             new SecureRandom().nextBytes(bytes);
         } else {
             bytes = Base64.getDecoder().decode(configuredKey);
@@ -37,12 +39,14 @@ final class SignedQueryCursors implements QueryCursors {
                 throw new IllegalArgumentException("조회 커서 서명 키는 32바이트 이상이어야 합니다.");
             }
         }
+
         key = new SecretKeySpec(bytes, "HmacSHA256");
     }
 
     @Override
     public String encode(Scope scope, Position position) {
         byte[] payload = json.writeValueAsBytes(position);
+
         return ENCODER.encodeToString(payload) + "." + ENCODER.encodeToString(signature(scope, payload));
     }
 
@@ -51,6 +55,7 @@ final class SignedQueryCursors implements QueryCursors {
         if (token == null) {
             return null;
         }
+
         int dot = token.indexOf('.');
         if (token.length() > 2048 || dot <= 0 || dot != token.lastIndexOf('.')) {
             throw NotificationQueryException.malformed();
@@ -58,12 +63,14 @@ final class SignedQueryCursors implements QueryCursors {
         try {
             String encoded = token.substring(0, dot);
             byte[] payload = DECODER.decode(encoded);
+
             String tag = token.substring(dot + 1);
             byte[] supplied = DECODER.decode(tag);
             if (!ENCODER.encodeToString(payload).equals(encoded) || !ENCODER.encodeToString(supplied).equals(tag)
                     || !MessageDigest.isEqual(signature(scope, payload), supplied)) {
                 throw NotificationQueryException.malformed();
             }
+
             return json.readValue(payload, Position.class);
         } catch (IllegalArgumentException | JacksonException e) {
             throw NotificationQueryException.malformed();
@@ -76,6 +83,7 @@ final class SignedQueryCursors implements QueryCursors {
             mac.init(key);
             mac.update(json.writeValueAsBytes(List.of(scope.resource(), scope.filters())));
             mac.update((byte) 0);
+
             return mac.doFinal(payload);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("조회 커서를 서명할 수 없습니다.", e);

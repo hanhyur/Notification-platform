@@ -30,6 +30,7 @@ public class JpaNotificationOutboxRepository
     @Transactional
     public void insert(NotificationOutboxEvent event) {
         Objects.requireNonNull(event, "Outbox 이벤트는 필수입니다.");
+
         entityManager.persist(NotificationOutboxJpaEntity.fromDomain(event));
         entityManager.flush();
     }
@@ -41,7 +42,6 @@ public class JpaNotificationOutboxRepository
         if (limit < 1) {
             throw new IllegalArgumentException("조회 건수는 1 이상이어야 합니다.");
         }
-
         return events.findByPublishedAtIsNullAndAvailableAtLessThanEqualOrderByAvailableAtAscEventIdAsc(
                         now, Limit.of(limit))
                 .stream()

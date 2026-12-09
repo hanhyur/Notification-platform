@@ -69,6 +69,7 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
         NotificationOutboxEvent event = seed(status, status == NotificationStatus.SCHEDULED ? NOW : null, NOW);
 
         assertTrue(claims.tryClaim(event, NOW));
+
         assertFalse(claims.tryClaim(event, NOW.plusSeconds(1)));
 
         Notification claimed = notifications.findById(event.notificationId()).orElseThrow();
@@ -117,6 +118,7 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
 
         assertFalse(claims.tryClaim(forged, NOW));
         assertFalse(claims.tryClaim(scheduled, NOW));
+
         assertUnchanged(waiting, NotificationStatus.RETRY_WAIT);
         assertUnchanged(scheduled, NotificationStatus.SCHEDULED);
 
@@ -128,6 +130,7 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
     void rejectsThePreviousDispatchAndIncrementsAttemptNumberAcrossGenerations() {
         NotificationOutboxEvent first = seed(NotificationStatus.QUEUED, null, NOW);
         assertTrue(claims.tryClaim(first, NOW));
+
         NotificationOutboxEvent next = event(UUID.randomUUID(), first.notificationId(),
                 UUID.randomUUID(), first.generation() + 1, NOW);
         jdbc.sql("""
@@ -137,11 +140,15 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
                         """)
                 .param("dispatchId", next.dispatchId()).param("generation", next.generation())
                 .param("id", next.notificationId()).update();
+
         outbox.insert(next);
+
         Instant nextTime = NOW.plusSeconds(1);
 
         assertFalse(claims.tryClaim(first, nextTime));
+
         assertTrue(claims.tryClaim(next, nextTime));
+
         assertEquals(List.of(
                 new Attempt(first.dispatchId(), 1, "STARTED", NOW),
                 new Attempt(next.dispatchId(), 2, "STARTED", nextTime)
@@ -173,20 +180,27 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
     @Test
     void onlyOneConcurrentWorkerStartsTheAttempt() throws Exception {
         NotificationOutboxEvent event = seed(NotificationStatus.QUEUED, null, NOW);
+
         CyclicBarrier start = new CyclicBarrier(2);
+
         Instant secondTime = NOW.plusSeconds(1);
+
         try (var workers = Executors.newFixedThreadPool(2)) {
             var first = workers.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
+
                 return claims.tryClaim(event, NOW);
             });
             var second = workers.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
+
                 return claims.tryClaim(event, secondTime);
             });
+
             boolean firstWon = first.get(10, TimeUnit.SECONDS);
             assertNotEquals(firstWon, second.get(10, TimeUnit.SECONDS));
             Instant winnerTime = firstWon ? NOW : secondTime;
+
             Notification claimed = notifications.findById(event.notificationId()).orElseThrow();
             assertEquals(NotificationStatus.SENDING, claimed.status());
             assertEquals(1, claimed.version());
@@ -199,12 +213,15 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
     @Test
     void rollsBackBothTheClaimAndTheAttemptWithItsCaller() {
         NotificationOutboxEvent event = seed(NotificationStatus.QUEUED, null, NOW);
+
         new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
             assertTrue(claims.tryClaim(event, NOW));
+
             transaction.setRollbackOnly();
         });
 
         assertUnchanged(event, NotificationStatus.QUEUED);
+
         assertTrue(claims.tryClaim(event, NOW));
     }
 
@@ -229,12 +246,15 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
 
     private NotificationOutboxEvent seed(NotificationStatus status, Instant scheduledAt, Instant availableAt) {
         UUID notificationId = UUID.randomUUID();
+
         UUID dispatchId = UUID.randomUUID();
         notifications.insert(new Notification(notificationId, dispatchId, "customer-1", Channel.EMAIL,
                 "sample@example.com", "발송 안내", "테스트 알림", status, scheduledAt,
                 CREATED_AT, CREATED_AT, 1, 0, 0));
+
         NotificationOutboxEvent event = event(UUID.randomUUID(), notificationId, dispatchId, 1, availableAt);
         outbox.insert(event);
+
         return event;
     }
 
@@ -248,6 +268,7 @@ class JpaNotificationDispatchClaimRepositoryIntegrationTest {
         assertEquals(status, current.status());
         assertEquals(0, current.version());
         assertEquals(CREATED_AT, current.updatedAt());
+
         assertTrue(attempts(event.notificationId()).isEmpty());
     }
 

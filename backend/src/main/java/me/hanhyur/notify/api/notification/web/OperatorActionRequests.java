@@ -24,6 +24,7 @@ final class OperatorActionRequests {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         static Retry fromJson(JsonNode body) {
             requireFields(body, Set.of("expectedVersion", "reason"));
+
             return new Retry(version(body), text(body, "reason"));
         }
 
@@ -44,6 +45,7 @@ final class OperatorActionRequests {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         static Resolve fromJson(JsonNode body) {
             requireFields(body, Set.of("expectedVersion", "resolution", "evidence"));
+
             String value = text(body, "resolution");
             OperatorResolution outcome = switch (value) {
                 case null -> null;
@@ -74,10 +76,12 @@ final class OperatorActionRequests {
         if (!body.hasNonNull(field)) {
             return null;
         }
+
         JsonNode value = body.get(field);
         if (!value.isString()) {
             throw new IllegalArgumentException("조치 필드의 JSON 타입이 올바르지 않습니다.");
         }
+
         return value.stringValue();
     }
 
@@ -85,10 +89,12 @@ final class OperatorActionRequests {
         if (!body.hasNonNull("expectedVersion")) {
             return null;
         }
+
         var value = body.get("expectedVersion");
         if (!value.isIntegralNumber()) {
             throw new IllegalArgumentException("버전은 정수여야 합니다.");
         }
+
         return value.bigIntegerValue();
     }
 
@@ -96,6 +102,7 @@ final class OperatorActionRequests {
         if (version.bitLength() > 63) {
             throw OperatorActionException.conflict();
         }
+
         return version.longValueExact();
     }
 }

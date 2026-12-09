@@ -59,6 +59,7 @@ public class KafkaOutboxPublisher implements NotificationOutboxPublisher {
             throw new RuntimeException(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+
             throw new RuntimeException(e);
         }
     }

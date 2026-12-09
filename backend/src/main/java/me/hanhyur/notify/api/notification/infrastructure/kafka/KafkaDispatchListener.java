@@ -30,6 +30,7 @@ public class KafkaDispatchListener {
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
                         DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
                         DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES);
+
         this.delivery = Objects.requireNonNull(delivery);
         this.clock = Objects.requireNonNull(clock);
         this.workers = Objects.requireNonNull(workers);
@@ -57,6 +58,7 @@ public class KafkaDispatchListener {
             if (failure.getCause() instanceof RuntimeException cause) {
                 throw cause;
             }
+
             if (failure.getCause() instanceof Error cause) {
                 throw cause;
             }
@@ -84,6 +86,7 @@ public class KafkaDispatchListener {
                 throw new IllegalArgumentException("발송 이벤트 형식이 올바르지 않습니다.");
             }
         }
+
         throw new IllegalArgumentException("발송 이벤트 값은 필수입니다.");
     }
 }

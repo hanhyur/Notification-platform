@@ -20,7 +20,9 @@ record OperatorAccounts(Map<String, Account> operators,
 
     OperatorAccounts {
         operators = operators == null ? Map.of() : Map.copyOf(operators);
+
         var ids = new HashSet<UUID>();
+
         operators.forEach((username, account) -> {
             if (username.isBlank() || username.codePointCount(0, username.length()) > 100
                     || !ids.add(account.operatorId())) {
@@ -58,6 +60,7 @@ record OperatorAccounts(Map<String, Account> operators,
 
     OperatorSession session(String authenticatedUsername) {
         var account = operators.get(authenticatedUsername);
+
         return new OperatorSession(account.operatorId(), account.displayName(), List.of("OPERATOR"));
     }
 }

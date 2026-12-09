@@ -55,6 +55,7 @@ public class RequestTracingIntegrationTest {
                 .getHeader(RequestIdFilter.HEADER_NAME);
 
         assertNotNull(requestId);
+
         assertEquals(requestId, UUID.fromString(requestId).toString());
         assertEquals(
                 requestId,
@@ -83,6 +84,7 @@ public class RequestTracingIntegrationTest {
                 .getHeader(RequestIdFilter.HEADER_NAME);
 
         assertNotNull(requestId);
+
         assertEquals(requestId, UUID.fromString(requestId).toString());
     }
 
@@ -96,6 +98,7 @@ public class RequestTracingIntegrationTest {
         @GetMapping("/_test/request-tracing")
         public ResponseEntity<Void> probe() {
             log.info(MARKER);
+
             return ResponseEntity.noContent().build();
         }
     }

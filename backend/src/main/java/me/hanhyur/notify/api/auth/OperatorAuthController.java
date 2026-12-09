@@ -66,6 +66,7 @@ class OperatorAuthController {
         var operator = accounts.session(verified.getName());
         var signedIn = UsernamePasswordAuthenticationToken.authenticated(operator, null, verified.getAuthorities());
         establishSession(signedIn, request, response);
+
         return operator;
     }
 
@@ -74,6 +75,7 @@ class OperatorAuthController {
 
         SecurityContext emptyContext = SecurityContextHolder.createEmptyContext();
         emptyContext.setAuthentication(signedIn);
+
         SecurityContextHolder.setContext(emptyContext);
 
         contexts.saveContext(emptyContext, request, response);
@@ -89,8 +91,10 @@ class OperatorAuthController {
         var logout = new SecurityContextLogoutHandler();
         logout.setSecurityContextRepository(contexts);
         logout.logout(request, response, current);
+
         var expired = ResponseCookie.from("SESSION", "").path("/").httpOnly(true)
                 .secure(secureCookie).sameSite("Lax").maxAge(Duration.ZERO).build();
+
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, expired.toString()).build();
     }
 
@@ -109,6 +113,7 @@ class OperatorAuthController {
             if (!node.isObject() || !Set.of("username", "password").containsAll(node.propertyNames())) {
                 throw new IllegalArgumentException("로그인 입력 형식이 올바르지 않습니다.");
             }
+
             return new LoginRequest(value(node, "username"), value(node, "password"));
         }
 
@@ -116,9 +121,11 @@ class OperatorAuthController {
             if (!node.hasNonNull(field)) {
                 return null;
             }
+
             if (!node.get(field).isString()) {
                 throw new IllegalArgumentException("로그인 입력은 문자열이어야 합니다.");
             }
+
             return node.get(field).asString();
         }
 

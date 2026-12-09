@@ -42,6 +42,7 @@ final class OperatorProblemWriter {
         response.setStatus(problem.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+
         json.writeValue(response.getOutputStream(), problem);
     }
 }

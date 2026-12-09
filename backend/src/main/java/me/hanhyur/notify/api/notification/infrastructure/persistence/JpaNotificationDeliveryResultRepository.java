@@ -43,10 +43,12 @@ public class JpaNotificationDeliveryResultRepository implements NotificationDeli
         if (notification == null) {
             return;
         }
+
         var current = notification.toDomain();
         if (!current.isSending(event) || !matchesStoredEvent(event)) {
             return;
         }
+
         var attempt = attempts.findByNotificationIdAndDispatchIdAndStatus(
                 event.notificationId(), event.dispatchId(), AttemptStatus.STARTED);
         if (attempt.isEmpty()) {
@@ -54,11 +56,15 @@ public class JpaNotificationDeliveryResultRepository implements NotificationDeli
         }
 
         var decision = DeliveryDecision.decide(result.outcome(), current.retryCount());
+
         var startedAttempt = attempt.get();
         var change = NotificationTransition.finish(current, decision, startedAttempt.startedAt(), now);
         startedAttempt.finish(decision, result.reference(), change.updatedAt());
+
         notification.apply(change);
+
         change.nextDispatch().ifPresent(outbox::insert);
+
         events.publishEvent(new DeliveryResultRecorded(
                 event.notificationId(), event.dispatchId(), event.eventId(), decision.status()));
     }
@@ -68,7 +74,9 @@ public class JpaNotificationDeliveryResultRepository implements NotificationDeli
         if (entry == null) {
             return false;
         }
+
         var stored = entry.toDomain();
+
         return stored.notificationId().equals(event.notificationId()) && stored.dispatchId().equals(event.dispatchId())
                 && stored.generation() == event.generation();
     }

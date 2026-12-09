@@ -30,14 +30,12 @@ class OperatorNotificationQueryController {
     @GetMapping("/dashboard")
     OperatorOverviewQueries.Dashboard dashboard(@RequestParam MultiValueMap<String, String> parameters) {
         var query = new OperatorQueryParameters(parameters);
-
         return queries.dashboard(query.instant("from"), query.instant("to"));
     }
 
     @GetMapping("/notifications")
     QueryPage<OperatorOverviewQueries.NotificationSummary> notifications(@RequestParam MultiValueMap<String, String> parameters) {
         var query = new OperatorQueryParameters(parameters);
-
         return queries.notifications(query.search(), query.size(), query.value("cursor"));
     }
 
@@ -50,7 +48,6 @@ class OperatorNotificationQueryController {
     QueryPage<OperatorNotificationHistory.Attempt> attempts(@PathVariable String notificationId,
                                                            @RequestParam MultiValueMap<String, String> parameters) {
         var query = new OperatorQueryParameters(parameters);
-
         return queries.attempts(OperatorQueryParameters.notificationId(notificationId), query.size(), query.value("cursor"));
     }
 
@@ -58,7 +55,6 @@ class OperatorNotificationQueryController {
     QueryPage<OperatorNotificationHistory.Action> actions(@PathVariable String notificationId,
                                                          @RequestParam MultiValueMap<String, String> parameters) {
         var query = new OperatorQueryParameters(parameters);
-
         return queries.actions(OperatorQueryParameters.notificationId(notificationId), query.size(), query.value("cursor"));
     }
 }

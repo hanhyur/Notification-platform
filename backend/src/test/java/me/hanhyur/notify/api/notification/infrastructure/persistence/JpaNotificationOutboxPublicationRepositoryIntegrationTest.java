@@ -76,6 +76,7 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
         List<NotificationOutboxEvent> actual = publicationRepository.findPending(NOW, 10);
 
         assertEquals(List.of(past, boundary), actual);
+
         assertNull(publishedAt(past.eventId()));
         assertNull(publishedAt(boundary.eventId()));
     }
@@ -133,8 +134,11 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
         boolean updated = publicationRepository.markPublished(event.eventId(), NOW);
 
         assertTrue(updated);
+
         assertEquals(NOW, publishedAt(event.eventId()));
+
         assertTrue(publicationRepository.findPending(NOW.plusSeconds(1), 10).isEmpty());
+
         assertEquals(original, notificationRepository.findById(event.notificationId()).orElseThrow());
     }
 
@@ -143,6 +147,7 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
         NotificationOutboxEvent event = seedEvent(NOW);
 
         assertTrue(publicationRepository.markPublished(event.eventId(), NOW));
+
         assertFalse(publicationRepository.markPublished(event.eventId(), NOW.plusSeconds(1)));
 
         assertEquals(NOW, publishedAt(event.eventId()));
@@ -155,6 +160,7 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
         assertFalse(publicationRepository.markPublished(UUID.randomUUID(), NOW));
 
         assertNull(publishedAt(existing.eventId()));
+
         assertEquals(1L, jdbc.sql("SELECT count(*) FROM notification_outbox")
                 .query(Long.class).single());
     }
@@ -166,6 +172,7 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
         assertFalse(publicationRepository.markPublished(future.eventId(), NOW));
 
         assertNull(publishedAt(future.eventId()));
+
         assertEquals(List.of(future), publicationRepository.findPending(NOW.plusSeconds(1), 10));
     }
 
@@ -188,27 +195,36 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
     @Test
     void rollsBackCompletionWithTheCallerTransaction() {
         NotificationOutboxEvent event = seedEvent(NOW);
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
             assertEquals(List.of(event), publicationRepository.findPending(NOW, 10));
+
             assertTrue(publicationRepository.markPublished(event.eventId(), NOW));
+
             assertEquals(NOW, publishedAt(event.eventId()));
+
             assertTrue(publicationRepository.findPending(NOW, 10).isEmpty());
+
             status.setRollbackOnly();
         });
 
         assertNull(publishedAt(event.eventId()));
+
         assertEquals(List.of(event), publicationRepository.findPending(NOW, 10));
     }
 
     @Test
     void onlyOneConcurrentCompletionWinsAndKeepsItsTimestamp() throws Exception {
         NotificationOutboxEvent event = seedEvent(NOW);
+
         Instant firstTime = NOW.plusSeconds(1);
         Instant secondTime = NOW.plusSeconds(2);
+
         CountDownLatch ready = new CountDownLatch(2);
+
         CountDownLatch start = new CountDownLatch(1);
+
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             Future<Boolean> first = workers.submit(
@@ -217,16 +233,21 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
             Future<Boolean> second = workers.submit(
                     () -> completeAfterStart(event.eventId(), secondTime, ready, start)
             );
+
             assertTrue(ready.await(5, TimeUnit.SECONDS), "두 갱신 작업이 준비되어야 합니다.");
+
             start.countDown();
 
             boolean firstUpdated = first.get(10, TimeUnit.SECONDS);
+
             boolean secondUpdated = second.get(10, TimeUnit.SECONDS);
 
             assertNotEquals(firstUpdated, secondUpdated);
+
             assertEquals(firstUpdated ? firstTime : secondTime, publishedAt(event.eventId()));
         } finally {
             start.countDown();
+
             workers.shutdownNow();
         }
     }
@@ -235,9 +256,11 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
             UUID eventId, Instant completedAt, CountDownLatch ready, CountDownLatch start
     ) throws InterruptedException {
         ready.countDown();
+
         if (!start.await(5, TimeUnit.SECONDS)) {
             throw new IllegalStateException("갱신 시작 신호를 받지 못했습니다.");
         }
+
         return publicationRepository.markPublished(eventId, completedAt);
     }
 
@@ -254,11 +277,13 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
                 availableAt.equals(CREATED_AT) ? null : availableAt
         );
         notificationRepository.insert(notification);
+
         NotificationOutboxEvent event = new NotificationOutboxEvent(
                 eventId, notification.notificationId(), notification.currentDispatchId(),
                 notification.generation(), notification.createdAt(), availableAt
         );
         writer.insert(event);
+
         return event;
     }
 
@@ -270,12 +295,14 @@ class JpaNotificationOutboxPublicationRepositoryIntegrationTest {
                 .param("completedAt", completedAt.atOffset(ZoneOffset.UTC))
                 .param("id", event.eventId())
                 .update();
+
         return event;
     }
 
     private Instant publishedAt(UUID eventId) {
         Object value = jdbc.sql("SELECT published_at FROM notification_outbox WHERE event_id = :id")
                 .param("id", eventId).query().singleRow().get("published_at");
+
         return value == null ? null : ((Timestamp) value).toInstant();
     }
 }

@@ -26,18 +26,24 @@ public final class HttpLoggingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String method = normalizeMethod(request.getMethod());
+
         long startedAt = System.nanoTime();
+
         logRequest(method, request.getContentLengthLong());
 
         boolean chainCompleted = false;
+
         try {
             chain.doFilter(request, response);
             chainCompleted = true;
         } finally {
             int status = chainCompleted || response.isCommitted()
                     ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+
             String route = routePattern(request);
+
             long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+
             logResponse(method, route, status, durationMs);
         }
     }
@@ -70,6 +76,7 @@ public final class HttpLoggingFilter extends OncePerRequestFilter {
                 && request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern) {
             return pattern;
         }
+
         return "UNMATCHED";
     }
 }

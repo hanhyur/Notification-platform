@@ -14,6 +14,7 @@ class ProviderResultTest {
     void acceptsOpaqueProviderReferencesWithoutExposingThemInLogs() {
         var result = new ProviderResult(ACCEPTED, "발송/2026/42");
         assertEquals("발송/2026/42", result.reference());
+
         assertFalse(result.toString().contains(result.reference()));
     }
 

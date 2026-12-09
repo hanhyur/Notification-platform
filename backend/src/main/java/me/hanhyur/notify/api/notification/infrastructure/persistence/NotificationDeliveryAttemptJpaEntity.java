@@ -67,9 +67,11 @@ public class NotificationDeliveryAttemptJpaEntity {
 
     void finish(DeliveryDecision decision, String reference, Instant finishedAt) {
         this.finishedAt = finishedAt;
+
         status = decision.attemptStatus();
         failureCategory = decision.errorCode();
         providerReference = reference;
+
         errorCode = decision.errorCode();
         errorSummary = decision.errorSummary();
     }

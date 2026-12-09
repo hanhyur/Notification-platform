@@ -40,7 +40,9 @@ public class RuntimeLoggingTests {
     @Test
     void usesInfoForApplicationLogger() {
         assertEquals(Level.INFO, applicationLogger.getEffectiveLevel());
+
         assertTrue(applicationLogger.isInfoEnabled());
+
         assertFalse(applicationLogger.isDebugEnabled());
     }
 
@@ -55,6 +57,7 @@ public class RuntimeLoggingTests {
                 assertInstanceOf(ConsoleAppender.class, appender);
 
         assertTrue(console.isStarted());
+
         assertEquals("System.out", console.getTarget());
     }
 

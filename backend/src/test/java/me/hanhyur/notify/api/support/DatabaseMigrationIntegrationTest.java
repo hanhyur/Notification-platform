@@ -63,8 +63,10 @@ class DatabaseMigrationIntegrationTest {
     @Test
     void appliesAllSchemaMigrations() {
         assertNotNull(flyway.info().current());
+
         assertEquals("8", flyway.info().current().getVersion().getVersion());
         assertEquals(8, flyway.info().applied().length);
+
         assertTrue(jdbc.sql(
                 "SELECT to_regclass('public.notifications') IS NOT NULL"
         ).query(Boolean.class).single());
@@ -83,6 +85,7 @@ class DatabaseMigrationIntegrationTest {
         assertTrue(jdbc.sql(
                 "SELECT to_regclass('public.operator_action_requests') IS NOT NULL"
         ).query(Boolean.class).single());
+
         flyway.validate();
     }
 
@@ -195,6 +198,7 @@ class DatabaseMigrationIntegrationTest {
     @Test
     void countsUnicodeCodePointsAtColumnLimit() {
         Fixture fixture = insert("EMAIL", "QUEUED", null);
+
         String customerId = "\uD83D\uDE00".repeat(100);
 
         update(fixture.id(), "customer_id", customerId, Types.VARCHAR);
@@ -231,6 +235,7 @@ class DatabaseMigrationIntegrationTest {
                 .param("createdAt", NOW.atOffset(ZoneOffset.ofHours(9)))
                 .param("updatedAt", NOW.atOffset(ZoneOffset.UTC))
                 .update();
+
         return fixture;
     }
 

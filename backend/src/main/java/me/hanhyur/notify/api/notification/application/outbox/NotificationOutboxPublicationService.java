@@ -37,6 +37,7 @@ public class NotificationOutboxPublicationService {
         }
 
         int count = 0;
+
         List<NotificationOutboxEvent> events =
                 repository.findPending(clock.instant(), limit);
 
@@ -45,18 +46,17 @@ public class NotificationOutboxPublicationService {
                 count++;
             }
         }
-
         return count;
     }
 
     private boolean publishOne(NotificationOutboxEvent event) {
         publisher.publish(event);
+
         boolean newlyPublished = repository.markPublished(event.eventId(), clock.instant());
 
         if (newlyPublished) {
             log.info(PUBLICATION_RECORDED, event.notificationId(), event.dispatchId(), event.eventId());
         }
-
         return newlyPublished;
     }
 }

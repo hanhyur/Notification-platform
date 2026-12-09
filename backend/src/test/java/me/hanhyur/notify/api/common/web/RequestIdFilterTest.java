@@ -29,6 +29,7 @@ class RequestIdFilterTest {
     @Test
     void usesSameIdForAttributeHeaderAndMdc() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
+
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, (req, res) -> {
@@ -45,6 +46,7 @@ class RequestIdFilterTest {
     @Test
     void usesDifferentIdsForDifferentRequests() throws Exception {
         MockHttpServletResponse first = new MockHttpServletResponse();
+
         MockHttpServletResponse second = new MockHttpServletResponse();
 
         filter.doFilter(
@@ -62,10 +64,12 @@ class RequestIdFilterTest {
     @Test
     void generatesServerIdWhenClientProvidesHeader() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
+
         MockHttpServletResponse response = new MockHttpServletResponse();
         String clientValue = "req-demo-0001";
 
         request.addHeader(RequestIdFilter.HEADER_NAME, clientValue);
+
         filter.doFilter(request, response, (req, res) -> {
         });
 
@@ -112,6 +116,7 @@ class RequestIdFilterTest {
         );
 
         assertEquals("keep", MDC.get("other"));
+
         assertNull(MDC.get(RequestIdFilter.MDC_KEY));
     }
 
@@ -126,6 +131,7 @@ class RequestIdFilterTest {
         );
 
         assertEquals(422, response.getStatus());
+
         requestId(response);
     }
 
@@ -133,6 +139,7 @@ class RequestIdFilterTest {
         String value = response.getHeader(RequestIdFilter.HEADER_NAME);
 
         assertNotNull(value);
+
         assertEquals(value, UUID.fromString(value).toString());
 
         return value;

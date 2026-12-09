@@ -30,6 +30,7 @@ class NotificationDetailTest {
         var detail = NotificationDetail.from(notification, null, null, null, null, null, List.of());
 
         assertThat(detail.recipientMasked()).isEqualTo(expected).isNotEqualTo(address);
+
         assertThat(detail.toString()).doesNotContain(address, "배송 안내");
     }
 }

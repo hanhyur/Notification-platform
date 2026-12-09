@@ -80,12 +80,16 @@ class DatabaseRoutingIntegrationTest {
     @DynamicPropertySource
     static void connectionSettings(DynamicPropertyRegistry settings) {
         DATABASE.start();
+
         settings.add("spring.datasource.url", DATABASE::primaryUrl);
         settings.add("spring.datasource.username", DATABASE::username);
         settings.add("spring.datasource.password", DATABASE::password);
         settings.add("notification.database.replica.url", DATABASE::replicaUrl);
+
         UUID operator = UUID.randomUUID();
+
         String hash = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8().encode(PASSWORD);
+
         settings.add("notification.auth.operators.orders.operator-id", operator::toString);
         settings.add("notification.auth.operators.orders.display-name", () -> "orders");
         settings.add("notification.auth.operators.orders.password-hash", () -> hash);
@@ -100,13 +104,17 @@ class DatabaseRoutingIntegrationTest {
     @Test
     void readOnlyTransactionsUseTheStandbyAndJoinedReadsStayOnTheWriter() {
         assertThat(onStandby()).isFalse();
+
         var read = readOnlyTransaction();
         read.executeWithoutResult(status -> assertThat(onStandby()).isTrue());
+
         var write = new TransactionTemplate(transactions);
         write.executeWithoutResult(outer -> {
             read.executeWithoutResult(inner -> assertThat(onStandby()).isFalse());
+
             assertThat(onStandby()).isFalse();
         });
+
         assertThat(onStandby()).isFalse();
     }
 
@@ -116,7 +124,9 @@ class DatabaseRoutingIntegrationTest {
         optional.setPropagationBehavior(TransactionDefinition.PROPAGATION_SUPPORTS);
         optional.executeWithoutResult(status -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+
             assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
+
             assertThat(onStandby()).isFalse();
         });
     }
@@ -126,32 +136,42 @@ class DatabaseRoutingIntegrationTest {
         var standby = JdbcClient.create(new DriverManagerDataSource(
                 DATABASE.replicaUrl(), DATABASE.username(), DATABASE.password()));
         waitForReplay(standby);
+
         String customer = UUID.randomUUID().toString();
         var registration = request("/integration/v1/notifications").header("X-API-Key", API_KEY)
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .POST(body(Map.of("customerId", customer, "channel", "EMAIL", "recipient", "sample@example.com",
                         "title", "주문 안내", "content", "주문이 접수되었습니다."))).build();
+
         try (var browser = HttpClient.newBuilder().cookieHandler(new CookieManager()).build()) {
             String csrf = login(browser);
+
             long before = get(browser, "/api/v1/dashboard").get("totalCreated").asLong();
+
             standby.sql("select pg_wal_replay_pause()").query((row, n) -> true).single();
             UUID id;
             try {
                 await().atMost(WAIT).until(() -> "paused".equals(standby.sql("select pg_get_wal_replay_pause_state()")
                         .query(String.class).single()));
+
                 id = UUID.fromString(send(browser, registration, 202).get("notificationId").asString());
                 String detail = BASE + "/" + id;
+
                 var now = Instant.now();
                 var event = outbox.findPending(now, 100).stream().filter(e -> e.notificationId().equals(id))
                         .findFirst().orElseThrow();
                 assertThat(outbox.markPublished(event.eventId(), now)).isTrue();
                 assertThat(claims.tryClaim(event, now)).isTrue();
+
                 var claimed = notifications.findById(id).orElseThrow();
                 assertThat(claimed.status()).isEqualTo(NotificationStatus.SENDING);
                 assertThat(claimed.currentDispatchId()).isEqualTo(event.dispatchId());
+
                 results.finish(event, new ProviderResult(ProviderResult.Outcome.PERMANENT_REJECTION, null), Instant.now());
+
                 var failed = get(browser, detail);
                 assertThat(failed.get("status").asString()).isEqualTo("FAILED");
+
                 var retry = request(detail + "/retries").header("X-CSRF-TOKEN", csrf)
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .POST(body(Map.of("expectedVersion", failed.get("version").asLong(),
@@ -159,19 +179,26 @@ class DatabaseRoutingIntegrationTest {
                 var queued = send(browser, retry, 202);
                 assertThat(queued.get("generation").asInt()).isEqualTo(2);
                 assertThat(send(browser, retry, 202)).isEqualTo(queued);
+
                 var replay = send(browser, registration, 202);
                 assertThat(replay.get("notificationId").asString()).isEqualTo(id.toString());
                 assertThat(replay.get("generation").asInt()).isEqualTo(2);
+
                 assertThat(get(browser, detail + "/attempts").get("items").size()).isOne();
                 assertThat(get(browser, detail + "/actions").get("items").size()).isOne();
+
                 assertThat(get(browser, BASE + "?customerId=" + customer).get("items").size()).isZero();
+
                 assertThat(get(browser, "/api/v1/dashboard").get("totalCreated").asLong()).isEqualTo(before);
             } finally {
                 standby.sql("select pg_wal_replay_resume()").query((row, n) -> true).single();
             }
+
             waitForReplay(standby);
+
             var rows = get(browser, BASE + "?customerId=" + customer).get("items");
             assertThat(rows.size()).isOne();
+
             assertThat(rows.get(0).get("notificationId").asString()).isEqualTo(id.toString());
             assertThat(get(browser, "/api/v1/dashboard").get("totalCreated").asLong()).isEqualTo(before + 1);
         }
@@ -180,20 +207,30 @@ class DatabaseRoutingIntegrationTest {
     @Test
     void slowStatementsReportThePhysicalRoleAndRequestIdWithoutTheBoundValue() {
         String requestId = UUID.randomUUID().toString();
+
         String value = UUID.randomUUID().toString();
+
         try (var ignored = MDC.putCloseable("requestId", requestId)) {
             assertThat(delayedRead(0, value)).isFalse();
+
             assertThat(alerts.forRequest(requestId)).isEmpty();
+
             assertThat(delayedRead(0.35, value)).isFalse();
+
             readOnlyTransaction().executeWithoutResult(status -> assertThat(delayedRead(0.35, value)).isTrue());
         }
+
         var reported = alerts.forRequest(requestId);
         assertThat(reported).extracting(SlowQueryAlert::databaseRole)
                 .containsExactly(DatabaseRole.PRIMARY, DatabaseRole.REPLICA);
+
         assertThat(reported).allSatisfy(alert -> {
             assertThat(alert.queryId()).isNotBlank();
+
             assertThat(alert.elapsed()).isGreaterThan(Duration.ofMillis(200));
+
             assertThat(alert.occurredAt()).isNotNull();
+
             assertThat(alert.toString()).doesNotContain(value, "pg_sleep");
         });
     }
@@ -203,12 +240,16 @@ class DatabaseRoutingIntegrationTest {
         String recipient = "sample@example.com";
         var saved = registrations.register(new RegisterNotificationCommand("orders", Channel.EMAIL,
                 recipient, "주문 안내", "주문이 접수되었습니다.", null));
+
         try (var browser = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
              var blocker = DriverManager.getConnection(DATABASE.primaryUrl(), DATABASE.username(), DATABASE.password());
              var lock = blocker.createStatement()) {
             login(browser);
+
             blocker.setAutoCommit(false);
+
             lock.execute("lock table notifications in access exclusive mode");
+
             var pending = browser.sendAsync(request(BASE + "/" + saved.notificationId()).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             try {
@@ -216,17 +257,23 @@ class DatabaseRoutingIntegrationTest {
                         select exists (select from pg_locks where relation = 'notifications'::regclass
                                        and mode = 'AccessShareLock' and not granted)
                         """).query(Boolean.class).single());
+
                 lock.execute("select pg_sleep(0.3)");
             } finally {
                 blocker.rollback();
             }
+
             var response = pending.get(WAIT.toSeconds(), TimeUnit.SECONDS);
             assertThat(response.statusCode()).isEqualTo(200);
+
             String requestId = response.headers().firstValue("X-Request-ID").orElseThrow();
             assertThat(alerts.forRequest(requestId)).anySatisfy(alert -> {
                 assertThat(alert.databaseRole()).isEqualTo(DatabaseRole.PRIMARY);
+
                 assertThat(alert.queryId()).contains("JpaNotificationHistory#detail");
+
                 assertThat(alert.elapsed()).isGreaterThan(Duration.ofMillis(200));
+
                 assertThat(alert.toString()).doesNotContain(recipient, saved.notificationId().toString(), "select ");
             });
         }
@@ -244,11 +291,13 @@ class DatabaseRoutingIntegrationTest {
     private TransactionTemplate readOnlyTransaction() {
         var transaction = new TransactionTemplate(transactions);
         transaction.setReadOnly(true);
+
         return transaction;
     }
 
     private void waitForReplay(JdbcClient standby) {
         String position = jdbc.sql("select pg_current_wal_flush_lsn()::text").query(String.class).single();
+
         await().atMost(WAIT).until(() -> standby.sql("select pg_last_wal_replay_lsn() >= cast(:lsn as pg_lsn)")
                 .param("lsn", position).query(Boolean.class).single());
     }
@@ -257,6 +306,7 @@ class DatabaseRoutingIntegrationTest {
         String csrf = get(browser, "/api/v1/auth/csrf").get("token").asString();
         send(browser, request("/api/v1/auth/login").header("X-CSRF-TOKEN", csrf)
                 .POST(body(Map.of("username", "orders", "password", PASSWORD))).build(), 200);
+
         return get(browser, "/api/v1/auth/csrf").get("token").asString();
     }
 
@@ -276,6 +326,7 @@ class DatabaseRoutingIntegrationTest {
     private JsonNode send(HttpClient client, HttpRequest request, int expected) throws Exception {
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as(request.uri().getPath()).isEqualTo(expected);
+
         return json.readTree(response.body());
     }
 

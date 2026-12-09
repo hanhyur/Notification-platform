@@ -33,12 +33,12 @@ public final class NotificationFactory {
         NotificationStatus status = schedulePolicy.initialStatus(scheduledAt, now);
 
         UUID notificationId = UUID.randomUUID();
+
         UUID currentDispatchId = UUID.randomUUID();
 
         int generation = 1;
         int retryCount = 0;
         long version = 0L;
-
         return new Notification(
                 notificationId,
                 currentDispatchId,

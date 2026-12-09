@@ -39,6 +39,7 @@ class NotificationRegistrationController {
             HttpServletRequest request
     ) {
         var result = registration.register(clientId, IdempotencyKey.from(request), body.toCommand());
+
         return accepted(result);
     }
 
@@ -49,6 +50,7 @@ class NotificationRegistrationController {
             HttpServletRequest request
     ) {
         var result = registration.registerAsOperator(operator.operatorId(), IdempotencyKey.from(request), body.toCommand());
+
         return accepted(result);
     }
 

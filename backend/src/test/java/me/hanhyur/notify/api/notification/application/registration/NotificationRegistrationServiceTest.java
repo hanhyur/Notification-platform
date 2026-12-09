@@ -54,6 +54,7 @@ class NotificationRegistrationServiceTest {
         assertEquals(1, repository.saved.size());
         assertEquals(List.of(new NotificationRegistered(actual.notificationId(), actual.currentDispatchId(),
                 outbox.getFirst().eventId())), events);
+
         assertAll(
                 () -> assertSame(repository.saved.getFirst(), actual),
                 () -> assertEquals(command.customerId(), actual.customerId()),
@@ -115,6 +116,7 @@ class NotificationRegistrationServiceTest {
         );
 
         assertSame(failure, actual);
+
         assertTrue(repository.saved.isEmpty());
         assertTrue(events.isEmpty());
     }
@@ -143,7 +145,6 @@ class NotificationRegistrationServiceTest {
     @Test
     void commandToStringDoesNotExposeRecipientOrPayload() {
         RegisterNotificationCommand command = command(null);
-
         String description = command.toString();
 
         assertAll(
@@ -172,6 +173,7 @@ class NotificationRegistrationServiceTest {
             if (failure != null) {
                 throw failure;
             }
+
             saved.add(notification);
         }
 

@@ -54,11 +54,14 @@ public record NotificationCreateRequest(
         if (!json.isObject() || !FIELDS.containsAll(json.propertyNames())) {
             throw new IllegalArgumentException("허용된 알림 필드가 들어 있는 JSON 객체가 필요합니다.");
         }
+
         String channel = text(json, "channel");
+
         String scheduledAt = text(json, "scheduledAt");
         if (scheduledAt != null && !TIMESTAMP.matcher(scheduledAt).matches()) {
             throw new IllegalArgumentException("예약 시각은 시간대가 포함된 RFC3339 문자열이어야 합니다.");
         }
+
         return new NotificationCreateRequest(
                 text(json, "customerId"), channel == null ? null : Channel.valueOf(channel),
                 text(json, "recipient"), text(json, "title"), text(json, "content"),
@@ -69,10 +72,12 @@ public record NotificationCreateRequest(
         if (!json.hasNonNull(field)) {
             return null;
         }
+
         JsonNode value = json.get(field);
         if (!value.isString()) {
             throw new IllegalArgumentException("알림 필드의 JSON 타입이 올바르지 않습니다.");
         }
+
         return value.stringValue();
     }
 

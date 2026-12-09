@@ -68,14 +68,17 @@ class NotificationOutboxRegistrationIntegrationTest {
     @BeforeEach
     void captureRegistrationLogs() {
         registrations.start();
+
         logger.addAppender(registrations);
     }
 
     @AfterEach
     void clearRows() {
         logger.detachAppender(registrations);
+
         registrations.stop();
         outboxRepository.failAfterInsert = false;
+
         jdbc.sql("DELETE FROM notification_outbox").update();
         jdbc.sql("DELETE FROM notifications").update();
     }
@@ -83,18 +86,22 @@ class NotificationOutboxRegistrationIntegrationTest {
     @Test
     void commitsNotificationAndImmediateOutboxTogether() {
         var logsBeforeCommit = new AtomicInteger(-1);
+
         Notification notification = new TransactionTemplate(transactionManager).execute(status -> {
             Notification registered = service.register(command(null));
+
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void beforeCompletion() {
                     logsBeforeCommit.set(registrations.list.size());
                 }
             });
+
             return registered;
         });
 
         NotificationOutboxEvent event = findEvent(notification.notificationId());
+
         assertAll(
                 () -> assertEquals(1L, countNotifications()),
                 () -> assertEquals(1L, countEvents()),
@@ -108,12 +115,16 @@ class NotificationOutboxRegistrationIntegrationTest {
                         WHERE event_id = :id
                         """).param("id", event.eventId()).query(Boolean.class).single())
         );
+
         assertEquals(0, logsBeforeCommit.get());
+
         assertThat(registrations.list).singleElement().satisfies(entry -> {
             assertEquals(Level.INFO, entry.getLevel());
+
             assertThat(entry.getFormattedMessage().split(" ")).containsExactlyInAnyOrder(
                     "notification_registered", "notificationId=" + event.notificationId(),
                     "dispatchId=" + event.dispatchId(), "eventId=" + event.eventId());
+
             assertNull(entry.getThrowableProxy());
         });
     }
@@ -125,6 +136,7 @@ class NotificationOutboxRegistrationIntegrationTest {
         Notification notification = service.register(command(scheduledAt));
 
         NotificationOutboxEvent event = findEvent(notification.notificationId());
+
         assertEquals(NotificationStatus.SCHEDULED, notification.status());
         assertEquals(scheduledAt, notification.scheduledAt());
         assertEquals(NOW, event.occurredAt());
@@ -144,6 +156,7 @@ class NotificationOutboxRegistrationIntegrationTest {
         assertEquals("Outbox 저장 후 처리 실패", failure.getMessage());
         assertEquals(0L, countNotifications());
         assertEquals(0L, countEvents());
+
         assertTrue(registrations.list.isEmpty());
     }
 
@@ -163,18 +176,22 @@ class NotificationOutboxRegistrationIntegrationTest {
     @Test
     void rollsBackBothRowsWithTheCallerTransaction() {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-
         UUID notificationId = transaction.execute(status -> {
             Notification notification = service.register(command(null));
+
             assertEquals(1L, countNotifications());
             assertEquals(1L, countEvents());
+
             status.setRollbackOnly();
+
             return notification.notificationId();
         });
 
         assertNotNull(notificationId);
+
         assertEquals(0L, countNotifications());
         assertEquals(0L, countEvents());
+
         assertTrue(registrations.list.isEmpty());
     }
 
@@ -247,6 +264,7 @@ class NotificationOutboxRegistrationIntegrationTest {
             delegate.insert(event);
             if (failAfterInsert) {
                 failAfterInsert = false;
+
                 throw new IllegalStateException("Outbox 저장 후 처리 실패");
             }
         }

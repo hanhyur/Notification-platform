@@ -122,14 +122,17 @@ class NotificationFactoryTest {
 
         assertNotNull(actual.notificationId());
         assertNotNull(actual.currentDispatchId());
+
         assertEquals(4, actual.notificationId().version());
         assertEquals(4, actual.currentDispatchId().version());
+
         assertNotEquals(actual.notificationId(), actual.currentDispatchId());
     }
 
     @Test
     void generatesNewIdsForEachCreation() {
         Notification first = create(factory, null);
+
         Notification second = create(factory, null);
 
         Set<UUID> ids = new HashSet<>(List.of(
@@ -157,6 +160,7 @@ class NotificationFactoryTest {
         String description = actual.toString();
 
         assertTrue(description.contains(actual.notificationId().toString()));
+
         assertFalse(description.contains(RECIPIENT));
         assertFalse(description.contains(TITLE));
         assertFalse(description.contains(CONTENT));

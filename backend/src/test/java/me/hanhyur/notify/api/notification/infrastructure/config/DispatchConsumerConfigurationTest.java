@@ -47,6 +47,7 @@ class DispatchConsumerConfigurationTest {
     private void assertDisabled(ApplicationContextRunner runner) {
         runner.run(context -> {
             assertNull(context.getStartupFailure());
+
             assertTrue(context.getBeansOfType(KafkaDispatchListener.class).isEmpty());
             assertTrue(context.getBean(KafkaListenerEndpointRegistry.class).getListenerContainerIds().isEmpty());
         });
@@ -59,9 +60,11 @@ class DispatchConsumerConfigurationTest {
                 .run(context -> {
                     Throwable failure = context.getStartupFailure();
                     assertNotNull(failure);
+
                     while (failure.getCause() != null) {
                         failure = failure.getCause();
                     }
+
                     assertTrue(failure.getMessage().contains("notification.dispatch.provider.endpoint"));
                 });
     }
@@ -77,14 +80,19 @@ class DispatchConsumerConfigurationTest {
                 "spring.kafka.consumer.enable-auto-commit=true"
         ).run(context -> {
             assertNull(context.getStartupFailure());
+
             var registry = context.getBean(KafkaListenerEndpointRegistry.class);
             var listener = assertInstanceOf(ConcurrentMessageListenerContainer.class,
                     registry.getListenerContainer("notificationDispatchClaim"));
             assertFalse(listener.isRunning());
+
             var properties = listener.getContainerProperties();
+
             assertEquals(3, listener.getConcurrency());
             assertEquals("dispatch-test-worker", properties.getGroupId());
+
             assertArrayEquals(new String[]{"dispatch-test-topic"}, properties.getTopics());
+
             assertEquals(ContainerProperties.AckMode.RECORD, properties.getAckMode());
             assertEquals("false", properties.getKafkaConsumerProperties().getProperty(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG));
             assertEquals("earliest", properties.getKafkaConsumerProperties().getProperty(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG));
@@ -92,14 +100,19 @@ class DispatchConsumerConfigurationTest {
 
             var errors = listener.getCommonErrorHandler();
             assertNotNull(errors);
+
             assertFalse(errors.isAckAfterHandle());
             assertFalse(errors.seeksAfterHandling());
+
             Consumer<?, ?> consumer = mock();
+
             var record = new ConsumerRecord<>("dispatch-test-topic", 0, 7L, "key", "invalid");
             for (int attempt = 0; attempt < 12; attempt++) {
                 assertFalse(errors.handleOne(new IllegalArgumentException("invalid event"), record, consumer, listener));
             }
+
             verifyNoInteractions(consumer);
+
             errors.clearThreadState();
         });
     }

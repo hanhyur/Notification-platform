@@ -58,6 +58,7 @@ public class DispatchConsumerConfiguration {
             NotificationProvider provider, NotificationDeliveryResultRepository results, Clock clock, ProviderSettings settings
     ) {
         Duration recoveryDelay = settings.connectTimeout().plus(settings.responseTimeout()).plusSeconds(30);
+
         return new NotificationDeliveryService(claims, notifications, provider, results, clock, recoveryDelay);
     }
 
@@ -82,8 +83,10 @@ public class DispatchConsumerConfiguration {
     ) {
         var factory = new ConcurrentKafkaListenerContainerFactory<Object, Object>();
         configurer.configure(factory, consumerFactory);
+
         factory.setConcurrency(concurrency);
         factory.setBatchListener(false);
+
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
 
         var errors = new DefaultErrorHandler(new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS));
@@ -96,6 +99,7 @@ public class DispatchConsumerConfiguration {
                         record.topic(), record.partition(), record.offset());
             }
         });
+
         factory.setCommonErrorHandler(errors);
 
         return factory;

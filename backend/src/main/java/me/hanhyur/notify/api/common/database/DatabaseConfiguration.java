@@ -44,11 +44,13 @@ class DatabaseConfiguration {
         if (!StringUtils.hasText(url)) {
             return null;
         }
+
         var replica = new HikariDataSource();
         replica.setJdbcUrl(url);
         replica.setUsername(StringUtils.hasText(username) ? username : primary.getUsername());
         replica.setPassword(password.isEmpty() ? primary.getPassword() : password);
         replica.setReadOnly(true);
+
         return replica;
     }
 
@@ -57,11 +59,14 @@ class DatabaseConfiguration {
     DataSource dataSource(@Qualifier("primaryPool") HikariDataSource primary,
             @Qualifier("replicaPool") ObjectProvider<HikariDataSource> optionalReplica, SlowQueryMonitor monitor) {
         DataSource writes = monitor.monitor(primary, DatabaseRole.PRIMARY);
+
         HikariDataSource replica = optionalReplica.getIfAvailable();
         if (replica == null) {
             return writes;
         }
+
         DataSource reads = monitor.monitor(replica, DatabaseRole.REPLICA);
+
         return new LazyConnectionDataSourceProxy(new DatabaseRoleRouter(writes, reads));
     }
 }

@@ -39,6 +39,7 @@ class JpaNotificationHistory implements NotificationDetails, OperatorNotificatio
     public NotificationDetail find(UUID notificationId, RegistrationOwner owner) {
         var entity = entityManager.getReference(NotificationJpaEntity.class, notificationId);
         entityManager.refresh(entity);
+
         return toDetail(entity, owner);
     }
 
@@ -51,10 +52,12 @@ class JpaNotificationHistory implements NotificationDetails, OperatorNotificatio
     private NotificationDetail toDetail(NotificationJpaEntity entity, RegistrationOwner owner) {
         var notification = entity.toDomain();
         Instant nextAttemptAt = null;
+
         if (notification.status() == NotificationStatus.RETRY_WAIT) {
             nextAttemptAt = outbox.findByDispatchId(notification.currentDispatchId())
                     .orElseThrow().toDomain().availableAt();
         }
+
         return NotificationDetail.from(notification, nextAttemptAt, entity.acceptedAt(),
                 entity.completedAt(), entity.lastErrorCode(), entity.errorSummary(), owner.allowedActions(notification.status()));
     }
@@ -70,6 +73,7 @@ class JpaNotificationHistory implements NotificationDetails, OperatorNotificatio
         var rows = beforeAttemptNo == null
                 ? attempts.findByNotificationIdOrderByAttemptNoDesc(notificationId, pageSize)
                 : attempts.findByNotificationIdAndAttemptNoLessThanOrderByAttemptNoDesc(notificationId, beforeAttemptNo, pageSize);
+
         return rows.stream().map(NotificationDeliveryAttemptJpaEntity::toAttempt).toList();
     }
 
@@ -77,6 +81,7 @@ class JpaNotificationHistory implements NotificationDetails, OperatorNotificatio
     public List<Action> actions(UUID notificationId, Instant beforeCreatedAt, UUID beforeId, int limit) {
         var after = beforeCreatedAt == null ? ScrollPosition.keyset()
                 : ScrollPosition.forward(Map.of("createdAt", beforeCreatedAt, "id", beforeId));
+
         return actions.findByNotificationIdOrderByCreatedAtDescIdDesc(notificationId, after, Limit.of(limit))
                 .map(NotificationOperatorActionJpaEntity::toAction).getContent();
     }

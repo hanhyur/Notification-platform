@@ -34,19 +34,23 @@ class OperatorActionServiceTest {
         String hash = retry.fingerprintFor(notification);
         var receipt = new OperatorActionStore.Receipt(hash, notification);
         when(store.reserveOrGetExisting(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
+
         var current = mock(NotificationDetail.class);
         when(details.detail(notification, operator)).thenReturn(Optional.of(current));
 
         var result = service.execute(operator, notification, key, retry);
 
         assertThat(result).isEqualTo(new OperatorActionService.Result(current, true));
+
         verify(store).reserveOrGetExisting(operator, "RETRY", key, notification, hash);
+
         verifyNoMoreInteractions(store);
     }
 
     @Test
     void aKeyAlreadyUsedForAnotherCommandBodyIsRejectedBeforeAnyStateChecks() {
         String hash = retry.fingerprintFor(notification);
+
         var original = OperatorActionCommand.retry(7, retry.note());
         var receipt = new OperatorActionStore.Receipt(original.fingerprintFor(notification), notification);
         when(store.reserveOrGetExisting(operator, "RETRY", key, notification, hash)).thenReturn(Optional.of(receipt));
@@ -54,8 +58,11 @@ class OperatorActionServiceTest {
         assertThatThrownBy(() -> service.execute(operator, notification, key, retry))
                 .isInstanceOfSatisfying(OperatorActionException.class,
                         e -> assertThat(e.code()).isEqualTo(ErrorCode.STATE_OR_VERSION_CONFLICT));
+
         verify(store).reserveOrGetExisting(operator, "RETRY", key, notification, hash);
+
         verifyNoMoreInteractions(store);
+
         verifyNoInteractions(details);
     }
 }

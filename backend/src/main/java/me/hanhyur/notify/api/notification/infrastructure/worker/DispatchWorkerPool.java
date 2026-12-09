@@ -19,6 +19,7 @@ public final class DispatchWorkerPool implements AutoCloseable {
         if (workers < 1 || queueCapacity < 0) {
             throw new IllegalArgumentException("발송 작업자 수는 양수이고 대기열 크기는 0 이상이어야 합니다.");
         }
+
         executor = createExecutor(workers, queueCapacity);
     }
 
@@ -31,7 +32,6 @@ public final class DispatchWorkerPool implements AutoCloseable {
         BlockingQueue<Runnable> queue = queueCapacity == 0
                 ? new SynchronousQueue<>()
                 : new ArrayBlockingQueue<>(queueCapacity);
-
         return new ThreadPoolExecutor(
                 workers,
                 workers,
@@ -45,12 +45,15 @@ public final class DispatchWorkerPool implements AutoCloseable {
 
     public void execute(Runnable work) {
         Objects.requireNonNull(work);
+
         String requestId = MDC.get(REQUEST_ID);
+
         executor.execute(() -> {
             try {
                 if (requestId != null) {
                     MDC.put(REQUEST_ID, requestId);
                 }
+
                 work.run();
             } finally {
                 MDC.clear();

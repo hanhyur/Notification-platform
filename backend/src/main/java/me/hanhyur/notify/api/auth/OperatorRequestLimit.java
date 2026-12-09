@@ -34,25 +34,34 @@ final class OperatorRequestLimit extends OncePerRequestFilter {
             throws ServletException, IOException {
         int limit;
         String key;
+
         String path = request.getServletPath();
         boolean registration = "/api/v1/notifications".equals(path);
+
         if ("POST".equals(request.getMethod()) && "/api/v1/auth/login".equals(path)) {
             limit = accounts.loginRequestsPerMinute();
+
             key = "login/" + request.getRemoteAddr();
         } else if ("POST".equals(request.getMethod()) && (registration || RETRY_PATH.matcher(path).matches())
                 && SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof OperatorSession operator) {
             limit = registration ? accounts.registrationRequestsPerMinute() : accounts.retryRequestsPerMinute();
+
             key = (registration ? "register/" : "retry/") + operator.operatorId();
         } else {
             chain.doFilter(request, response);
+
             return;
         }
+
         long retryAfter = retryAfter(key, limit);
         if (retryAfter > 0) {
             response.setHeader("Retry-After", Long.toString(retryAfter));
+
             problems.write(request, response, OperatorProblemWriter.Reason.RATE_LIMITED);
+
             return;
         }
+
         chain.doFilter(request, response);
     }
 
@@ -62,11 +71,14 @@ final class OperatorRequestLimit extends OncePerRequestFilter {
             windows.values().removeIf(window -> window.end <= now);
             nextCleanup = now + 60;
         }
+
         var window = windows.get(key);
         if (window == null || now >= window.end) {
             window = new Window(now + 60);
+
             windows.put(key, window);
         }
+
         if (window.count >= limit) {
             return window.end - now;
         }

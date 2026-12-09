@@ -29,6 +29,7 @@ final class OperatorAuditInput {
         if (text.indexOf(0) >= 0) {
             throw OperatorActionException.invalid(field, "감사 기록에 널 문자를 사용할 수 없습니다.");
         }
+
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (EMAIL.matcher(text).find() || PHONE.matcher(text).find()
                 || CREDENTIAL.matcher(text).find()
@@ -46,10 +47,13 @@ final class OperatorAuditInput {
         if (value == null || value.isBlank() || !text.contains(value)) {
             return false;
         }
+
         if (value.codePointCount(0, value.length()) >= 8 || text.equals(value)) {
             return true;
         }
+
         String token = "(?<![\\p{L}\\p{N}])" + Pattern.quote(value) + "(?![\\p{L}\\p{N}])";
+
         return Pattern.compile(token).matcher(text).find();
     }
 }

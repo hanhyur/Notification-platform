@@ -60,6 +60,7 @@ class NotificationRegistrationServiceIntegrationTest {
     @AfterEach
     void clearNotifications() {
         repository.failAfterInsert = false;
+
         jdbc.sql("DELETE FROM notification_outbox").update();
         jdbc.sql("DELETE FROM notifications").update();
     }
@@ -74,6 +75,7 @@ class NotificationRegistrationServiceIntegrationTest {
                 SELECT customer_id, channel, recipient, title, content, status, scheduled_at
                 FROM notifications WHERE notification_id = :id
                 """).param("id", actual.notificationId()).query().singleRow();
+
         assertAll(
                 () -> assertEquals(1L, countRows()),
                 () -> assertEquals(command.customerId(), row.get("customer_id")),
@@ -96,6 +98,7 @@ class NotificationRegistrationServiceIntegrationTest {
         Notification actual = service.register(command(Channel.EMAIL, scheduledAt));
 
         Notification stored = repository.findById(actual.notificationId()).orElseThrow();
+
         assertAll(
                 () -> assertEquals(1L, countRows()),
                 () -> assertEquals(NotificationStatus.SCHEDULED, stored.status()),
@@ -112,6 +115,7 @@ class NotificationRegistrationServiceIntegrationTest {
         Notification actual = service.register(command);
 
         Notification stored = repository.findById(actual.notificationId()).orElseThrow();
+
         assertAll(
                 () -> assertEquals(1L, countRows()),
                 () -> assertEquals(channel, stored.channel()),
@@ -169,16 +173,20 @@ class NotificationRegistrationServiceIntegrationTest {
     @Test
     void participatesInCallerTransactionAndRollsBackWithIt() {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-
         UUID id = transaction.execute(status -> {
             Notification actual = service.register(command(Channel.EMAIL, null));
+
             assertEquals(1L, countRows());
+
             status.setRollbackOnly();
+
             return actual.notificationId();
         });
 
         assertNotNull(id);
+
         assertEquals(0L, countRows());
+
         assertTrue(repository.findById(id).isEmpty());
     }
 
@@ -230,6 +238,7 @@ class NotificationRegistrationServiceIntegrationTest {
             delegate.insert(notification);
             if (failAfterInsert) {
                 failAfterInsert = false;
+
                 throw new IllegalStateException("저장 후 등록 처리 실패");
             }
         }

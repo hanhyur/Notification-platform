@@ -45,29 +45,42 @@ class SandboxHttpNotificationProviderTest {
     @BeforeEach
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+
         server.start();
+
         endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/deliveries");
+
         provider = new SandboxHttpNotificationProvider(json, endpoint, timeout, timeout);
     }
 
     @AfterEach
     void stopServer() {
         provider.close();
+
         server.stop(0);
     }
 
     @Test
     void postsOnlyTheDeliveryFieldsAndRecognizesTheReferenceForThisDispatch() {
         var method = new AtomicReference<String>();
+
         var contentType = new AtomicReference<String>();
+
         var body = new AtomicReference<byte[]>();
+
         var calls = new AtomicInteger();
+
         String reference = "sandbox-" + notification.currentDispatchId();
+
         server.createContext("/deliveries", exchange -> {
             calls.incrementAndGet();
+
             method.set(exchange.getRequestMethod());
+
             contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+
             body.set(exchange.getRequestBody().readAllBytes());
+
             reply(exchange, 202, "application/json; charset=UTF-8",
                     json.writeValueAsString(Map.of("status", "ACCEPTED", "reference", reference)));
         });
@@ -106,12 +119,15 @@ class SandboxHttpNotificationProviderTest {
     @Test
     void doesNotForwardDeliveryFieldsToARedirect() {
         var followed = new AtomicInteger();
+
         server.createContext("/deliveries", exchange -> {
             exchange.getResponseHeaders().add("Location", "/elsewhere");
+
             reply(exchange, 307, "application/json", "{}");
         });
         server.createContext("/elsewhere", exchange -> {
             followed.incrementAndGet();
+
             reply(exchange, 503, "application/json", "{\"status\":\"TRANSIENT_REJECTION\"}");
         });
 
@@ -123,6 +139,7 @@ class SandboxHttpNotificationProviderTest {
     void rejectsNonJsonAndOversizedResponses() {
         var calls = new AtomicInteger();
         String body = "{\"status\":\"PERMANENT_REJECTION\"}";
+
         server.createContext("/deliveries", exchange -> {
             if (calls.getAndIncrement() == 0) {
                 reply(exchange, 422, "text/plain", body);
@@ -139,26 +156,37 @@ class SandboxHttpNotificationProviderTest {
     @Test
     void stopsWaitingForAnIncompleteBodyWithoutResending() throws Exception {
         var started = new CountDownLatch(1);
+
         var release = new CountDownLatch(1);
+
         var calls = new AtomicInteger();
+
         server.createContext("/deliveries", exchange -> {
             try (exchange) {
                 calls.incrementAndGet();
+
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
+
                 exchange.sendResponseHeaders(202, 0);
+
                 exchange.getResponseBody().write('{');
+
                 exchange.getResponseBody().flush();
+
                 started.countDown();
+
                 release.await(8, TimeUnit.SECONDS);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }
         });
+
         try (var executor = Executors.newVirtualThreadPerTaskExecutor();
              var shortWait = new SandboxHttpNotificationProvider(json, endpoint, timeout, Duration.ofSeconds(1))) {
             var result = executor.submit(() -> shortWait.send(notification));
             try {
                 assertTrue(started.await(3, TimeUnit.SECONDS));
+
                 assertEquals(ProviderResult.Outcome.UNKNOWN, result.get(4, TimeUnit.SECONDS).outcome());
                 assertEquals(1, calls.get());
             } finally {
@@ -170,8 +198,11 @@ class SandboxHttpNotificationProviderTest {
     private static void reply(HttpExchange exchange, int status, String type, String content) throws IOException {
         try (exchange) {
             byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+
             exchange.getResponseHeaders().set("Content-Type", type);
+
             exchange.sendResponseHeaders(status, bytes.length);
+
             exchange.getResponseBody().write(bytes);
         }
     }

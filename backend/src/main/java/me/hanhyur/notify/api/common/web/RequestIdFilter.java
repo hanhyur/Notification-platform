@@ -26,6 +26,7 @@ public final class RequestIdFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String requestId = UUID.randomUUID().toString();
         request.setAttribute(ATTRIBUTE_NAME, requestId);
+
         response.setHeader(HEADER_NAME, requestId);
 
         try (var ignored = MDC.putCloseable(MDC_KEY, requestId)) {

@@ -14,10 +14,14 @@ class LegacyDeliveryMigrationIntegrationTest {
     void marksOnlyOutstandingCurrentClaimsUnknownWhenUpgradingFromV3() {
         try (var postgres = new PostgreSQLContainer("postgres:18.6")) {
             postgres.start();
+
             var db = new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
             var jdbc = JdbcClient.create(db);
+
             Flyway.configure().dataSource(db).target("3").load().migrate();
+
             insertLegacyRows(jdbc);
+
             var otherNotifications = jdbc.sql("""
                     select notification_id, status, current_dispatch_id, updated_at, version
                     from notifications where customer_id not like 'open-%' order by notification_id
@@ -28,8 +32,11 @@ class LegacyDeliveryMigrationIntegrationTest {
                     where n.customer_id not like 'open-%' order by a.attempt_id
                     """);
             var outbox = jdbc.sql("select * from notification_outbox order by event_id");
+
             var originalNotifications = otherNotifications.query().listOfRows();
+
             var originalAttempts = otherAttempts.query().listOfRows();
+
             var publishedEvents = outbox.query().listOfRows();
 
             var v4 = Flyway.configure().dataSource(db).target("4").load();

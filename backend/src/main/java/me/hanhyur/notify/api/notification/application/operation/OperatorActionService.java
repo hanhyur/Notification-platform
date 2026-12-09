@@ -32,6 +32,7 @@ public class OperatorActionService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result execute(UUID operatorId, UUID notificationId, UUID key, OperatorActionCommand command) {
         String kind = command.kind().name();
+
         String hash = command.fingerprintFor(notificationId);
         var previous = actions.reserveOrGetExisting(operatorId, kind, key, notificationId, hash);
         if (previous.isPresent()) {
@@ -43,6 +44,7 @@ public class OperatorActionService {
         command.validateAuditText(notification);
 
         Instant at = clock.instant().truncatedTo(ChronoUnit.MICROS);
+
         switch (command.kind()) {
             case RETRY -> {
                 var change = NotificationTransition.retryManually(notification, at);
@@ -56,6 +58,7 @@ public class OperatorActionService {
                 actions.apply(notificationId, change, audit);
             }
         }
+
         return new Result(currentDetail(notificationId, operatorId), false);
     }
 

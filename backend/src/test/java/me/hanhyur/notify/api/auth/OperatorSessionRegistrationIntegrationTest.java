@@ -81,6 +81,7 @@ class OperatorSessionRegistrationIntegrationTest {
     static void configure(DynamicPropertyRegistry registry) {
         operator(registry, "orders", OPERATOR);
         operator(registry, "support", SECOND_OPERATOR);
+
         registry.add("notification.integration.clients." + OPERATOR, () -> CLIENT_KEY);
         registry.add("notification.auth.login-requests-per-minute", () -> 4);
         registry.add("notification.auth.registration-requests-per-minute", () -> 4);
@@ -96,12 +97,14 @@ class OperatorSessionRegistrationIntegrationTest {
     @BeforeEach
     void advanceToNewRateWindow() {
         now = Instant.parse("2026-11-21T09:00:00Z").plus(Duration.ofHours(TEST_HOUR.getAndIncrement()));
+
         when(clock.instant()).thenReturn(now);
     }
 
     @AfterEach
     void cleanUp() {
         browser.close();
+
         jdbc.sql("truncate table notifications cascade").update();
     }
 
@@ -109,10 +112,12 @@ class OperatorSessionRegistrationIntegrationTest {
     void loginMakesTheOperatorAvailableInTheCurrentRequest(@Autowired OperatorAuthController controller) {
         try {
             assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+
             var operator = controller.login(new OperatorAuthController.LoginRequest("orders", PASSWORD),
                     new MockHttpServletRequest(), new MockHttpServletResponse());
 
             assertThat(operator.operatorId()).isEqualTo(OPERATOR);
+
             assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull()
                     .extracting(Authentication::getPrincipal).isEqualTo(operator);
         } finally {
@@ -128,18 +133,25 @@ class OperatorSessionRegistrationIntegrationTest {
         JsonNode identity = session(login, OPERATOR, "orders");
         String cookie = header(login, "Set-Cookie");
         assertThat(cookie).contains("SESSION=", "Path=/", "HttpOnly").containsIgnoringCase("SameSite=Lax");
+
         String authenticatedSession = sessionCookie();
         assertThat(authenticatedSession).isNotEqualTo(anonymousSession);
+
         assertThat(session(get(AUTH + "session"), OPERATOR, "orders")).isEqualTo(identity);
 
         String authenticatedToken = csrfToken();
         assertThat(authenticatedToken).isNotEqualTo(anonymousToken);
+
         problem(post(AUTH + "logout", "", CSRF, anonymousToken), 403, "FORBIDDEN");
         var logout = post(AUTH + "logout", "", CSRF, authenticatedToken);
         assertThat(logout.statusCode()).isEqualTo(204);
+
         assertThat(logout.body()).isEmpty();
+
         assertThat(header(logout, "Set-Cookie")).contains("SESSION=");
+
         assertThat(cookies.getCookieStore().getCookies()).noneMatch(c -> c.getName().equals("SESSION"));
+
         var expiredSession = request(AUTH + "session").header("Cookie", "SESSION=" + authenticatedSession);
         problem(send(expiredSession.GET().build()), 401, "UNAUTHENTICATED");
     }
@@ -170,6 +182,7 @@ class OperatorSessionRegistrationIntegrationTest {
         problem(post(AUTH + "login", "{", CSRF, token), 400, "INVALID_REQUEST");
         var invalid = problem(post(AUTH + "login", "{}", CSRF, token), 422, "VALIDATION_FAILED");
         assertThat(invalid.get("fieldErrors").propertyNames()).contains("username", "password");
+
         problem(post(AUTH + "login", credentials("orders", PASSWORD), "Content-Type", "text/plain",
                 CSRF, token), 415, "UNSUPPORTED_MEDIA_TYPE");
     }
@@ -187,12 +200,16 @@ class OperatorSessionRegistrationIntegrationTest {
     @Test
     void aKeyBelongsToAnOperatorAndIsIndependentFromAnIdenticallyNamedIntegrationClient() throws Exception {
         String key = UUID.randomUUID().toString();
+
         String token = login("orders", OPERATOR);
         var admin = accepted(post(ADMIN, BODY, CSRF, token, KEY, key), false);
         assertThat(admin.get("allowedActions").size()).isZero();
+
         assertThat(accepted(post(ADMIN, BODY, CSRF, token, KEY, key), true)).isEqualTo(admin);
+
         problem(post(ADMIN, BODY.replace("주문 안내", "주문 취소"), CSRF, token, KEY, key),
                 409, "STATE_OR_VERSION_CONFLICT");
+
         assertThat(post(AUTH + "logout", "", CSRF, token).statusCode()).isEqualTo(204);
 
         String secondToken = login("support", SECOND_OPERATOR);
@@ -200,6 +217,7 @@ class OperatorSessionRegistrationIntegrationTest {
         var external = accepted(post(EXTERNAL, BODY, "X-API-Key", CLIENT_KEY, KEY, key), false);
         assertThat(List.of(admin.get("notificationId"), otherOperator.get("notificationId"),
                 external.get("notificationId"))).doesNotHaveDuplicates();
+
         assertRows(3);
     }
 
@@ -208,13 +226,16 @@ class OperatorSessionRegistrationIntegrationTest {
     void replayExposesOnlyTheActionsAvailableToTheCaller(ProviderResult.Outcome outcome, String status,
             String action) throws Exception {
         String key = UUID.randomUUID().toString();
+
         String token = login("orders", OPERATOR);
         accepted(post(ADMIN, BODY, CSRF, token, KEY, key), false);
         accepted(post(EXTERNAL, BODY, "X-API-Key", CLIENT_KEY, KEY, key), false);
+
         var pending = outbox.findPending(now, 2);
         assertThat(pending).hasSize(2);
         for (var event : pending) {
             assertThat(claims.tryClaim(event, now)).isTrue();
+
             results.finish(event, new ProviderResult(outcome, null), now);
         }
 
@@ -222,8 +243,10 @@ class OperatorSessionRegistrationIntegrationTest {
         assertThat(admin.get("status").asString()).isEqualTo(status);
         assertThat(admin.get("allowedActions").size()).isEqualTo(1);
         assertThat(admin.get("allowedActions").get(0).asString()).isEqualTo(action);
+
         var external = accepted(post(EXTERNAL, BODY, "X-API-Key", CLIENT_KEY, KEY, key), true);
         assertThat(external.get("status").asString()).isEqualTo(status);
+
         assertThat(external.get("allowedActions").size()).isZero();
     }
 
@@ -234,24 +257,32 @@ class OperatorSessionRegistrationIntegrationTest {
             var denied = post(AUTH + "login", credentials("orders", "wrong"), CSRF, anonymous);
             problem(denied, 401, "UNAUTHENTICATED");
         }
+
         var throttled = post(AUTH + "login", credentials("orders", PASSWORD), CSRF, anonymous);
         problem(throttled, 429, "RATE_LIMITED");
+
         assertThat(Integer.parseInt(header(throttled, "Retry-After"))).isPositive();
 
         when(clock.instant()).thenReturn(now.plusSeconds(61));
+
         String token = login("orders", OPERATOR);
+
         String key = UUID.randomUUID().toString();
         for (int i = 0; i < 4; i++) {
             accepted(post(ADMIN, BODY, CSRF, token, KEY, key), i > 0);
         }
+
         var limited = post(ADMIN, BODY, CSRF, token, KEY, key);
         problem(limited, 429, "RATE_LIMITED");
+
         assertThat(Integer.parseInt(header(limited, "Retry-After"))).isPositive();
+
         assertRows(1);
     }
 
     private String login(String username, UUID id) throws Exception {
         session(post(AUTH + "login", credentials(username, PASSWORD), CSRF, csrfToken()), id, username);
+
         return csrfToken();
     }
 
@@ -262,9 +293,12 @@ class OperatorSessionRegistrationIntegrationTest {
     private String csrfToken() throws Exception {
         var response = get(AUTH + "csrf");
         assertThat(response.statusCode()).isEqualTo(200);
+
         var body = json.readTree(response.body());
         assertThat(body.get("headerName").asString()).isEqualTo(CSRF);
+
         assertThat(body.get("token").asString()).isNotBlank();
+
         return body.get("token").asString();
     }
 
@@ -275,35 +309,46 @@ class OperatorSessionRegistrationIntegrationTest {
 
     private JsonNode session(HttpResponse<String> response, UUID id, String name) {
         assertThat(response.statusCode()).isEqualTo(200);
+
         var body = json.readTree(response.body());
         assertThat(body.propertyNames()).containsExactlyInAnyOrder("operatorId", "displayName", "roles");
+
         assertThat(body.get("operatorId").asString()).isEqualTo(id.toString());
         assertThat(body.get("displayName").asString()).isEqualTo(name);
         assertThat(body.get("roles").size()).isEqualTo(1);
         assertThat(body.get("roles").get(0).asString()).isEqualTo("OPERATOR");
+
         return body;
     }
 
     private JsonNode accepted(HttpResponse<String> response, boolean replayed) {
         assertThat(response.statusCode()).isEqualTo(202);
+
         var detail = json.readTree(response.body());
         UUID id = UUID.fromString(detail.get("notificationId").asString());
         assertThat(header(response, "Location")).isEqualTo(ADMIN + "/" + id);
         assertThat(header(response, "Idempotent-Replayed")).isEqualTo(Boolean.toString(replayed));
+
         assertThat(detail.get("recipientMasked").asString()).contains("*");
+
         assertThat(detail.has("recipient")).isFalse();
+
         assertThat(response.body()).doesNotContain("sample@example.com");
+
         return detail;
     }
 
     private JsonNode problem(HttpResponse<String> response, int status, String code) {
         assertThat(response.statusCode()).isEqualTo(status);
+
         assertThat(header(response, "Content-Type")).startsWith("application/problem+json");
+
         var body = json.readTree(response.body());
         assertThat(body.get("status").asInt()).isEqualTo(status);
         assertThat(body.get("code").asString()).isEqualTo(code);
         assertThat(body.get("instance").asString()).isEqualTo(response.uri().getPath());
         assertThat(body.get("requestId").asString()).isEqualTo(header(response, "X-Request-ID"));
+
         return body;
     }
 
@@ -327,8 +372,11 @@ class OperatorSessionRegistrationIntegrationTest {
     private HttpResponse<String> send(HttpRequest request) throws Exception {
         var response = browser.send(request, HttpResponse.BodyHandlers.ofString());
         UUID.fromString(header(response, "X-Request-ID"));
+
         assertThat(header(response, "Cache-Control")).isEqualTo("no-store");
+
         assertThat(response.body()).doesNotContain(PASSWORD, PASSWORD_HASH, CLIENT_KEY);
+
         return response;
     }
 
