@@ -1,4 +1,4 @@
-package me.hanhyur.notify.api.notification.infrastructure.worker;
+package me.hanhyur.notify.api.notification.infrastructure.config;
 
 import me.hanhyur.notify.api.notification.application.delivery.NotificationDeliveryService;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
@@ -6,10 +6,18 @@ import me.hanhyur.notify.api.notification.infrastructure.kafka.KafkaDispatchList
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
+import org.springframework.boot.test.util.TestPropertyValues;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -19,15 +27,15 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class DispatchWorkerPoolTest {
+class DispatchThreadPoolConfigurationTest {
 
     private static final Instant NOW = Instant.parse("2026-11-19T09:30:00Z");
     private static final int TIMEOUT_SECONDS = 5;
@@ -53,12 +61,13 @@ class DispatchWorkerPoolTest {
         doAnswer(call -> {
             working.countDown();
 
-            await(release);
+            awaitLatch(release);
 
             return null;
         }).when(delivery).deliver(first, NOW);
 
-        try (var pool = new DispatchWorkerPool(1, 1); var callers = Executors.newVirtualThreadPerTaskExecutor()) {
+        try (var context = poolContext(1); var callers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pool = context.getBean("dispatchThreadPool", ThreadPoolTaskExecutor.class);
             var listener = new KafkaDispatchListener(json, delivery, Clock.fixed(NOW, ZoneOffset.UTC), task -> {
                 pool.execute(task);
 
@@ -67,15 +76,15 @@ class DispatchWorkerPoolTest {
             try {
                 var running = callers.submit(() -> listener.receive(record(first, json)));
 
-                await(working);
+                awaitLatch(working);
 
                 var queued = callers.submit(() -> listener.receive(record(second, json)));
 
-                await(accepted);
+                awaitLatch(accepted);
 
                 var rejected = record(overflow, json);
 
-                assertThrows(RejectedExecutionException.class, () -> listener.receive(rejected));
+                assertThrows(TaskRejectedException.class, () -> listener.receive(rejected));
 
                 verify(delivery, never()).deliver(overflow, NOW);
                 verify(delivery, never()).deliver(second, NOW);
@@ -102,48 +111,52 @@ class DispatchWorkerPoolTest {
         }
     }
 
-    @Test
-    void closeWaitsForAcceptedWorkAndRefusesFurtherSubmissions() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shutdownDrainsRunningAndQueuedTasksAndRestoresInterruptStatus(boolean interrupt) throws Exception {
         var working = new CountDownLatch(1);
-
         var release = new CountDownLatch(1);
-
-        var closing = new CountDownLatch(1);
-
+        var closingThread = new CompletableFuture<Thread>();
         List<String> completed = new CopyOnWriteArrayList<>();
 
-        var pool = new DispatchWorkerPool(1, 1);
-        try (pool; var caller = Executors.newVirtualThreadPerTaskExecutor()) {
+        try (var context = poolContext(1); var caller = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pool = context.getBean("dispatchThreadPool", ThreadPoolTaskExecutor.class);
             try {
                 pool.execute(() -> {
                     working.countDown();
 
-                    await(release);
+                    awaitLatch(release);
 
                     completed.add("running");
                 });
 
-                await(working);
+                awaitLatch(working);
 
                 pool.execute(() -> completed.add("queued"));
 
                 var closed = caller.submit(() -> {
-                    closing.countDown();
+                    closingThread.complete(Thread.currentThread());
 
-                    pool.close();
+                    context.close();
 
-                    return List.copyOf(completed);
+                    return Thread.currentThread().isInterrupted();
                 });
 
-                await(closing);
+                await().atMost(Duration.ofSeconds(TIMEOUT_SECONDS))
+                        .until(pool.getThreadPoolExecutor()::isShutdown);
+
+                assertThrows(TaskRejectedException.class, () -> pool.execute(() -> completed.add("late")));
+
+                if (interrupt) {
+                    closingThread.get(TIMEOUT_SECONDS, TimeUnit.SECONDS).interrupt();
+                }
 
                 assertThrows(TimeoutException.class, () -> closed.get(100, TimeUnit.MILLISECONDS));
 
                 release.countDown();
 
-                assertThat(closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).containsExactly("running", "queued");
-
-                assertThrows(RejectedExecutionException.class, () -> pool.execute(() -> completed.add("late")));
+                assertEquals(interrupt, closed.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+                assertThat(completed).containsExactly("running", "queued");
             } finally {
                 release.countDown();
             }
@@ -156,16 +169,17 @@ class DispatchWorkerPoolTest {
 
         var release = new CountDownLatch(1);
 
-        try (var pool = new DispatchWorkerPool(1, 0)) {
+        try (var context = poolContext(0)) {
+            var pool = context.getBean("dispatchThreadPool", ThreadPoolTaskExecutor.class);
             pool.execute(() -> {
                 working.countDown();
 
-                await(release);
+                awaitLatch(release);
             });
             try {
-                await(working);
+                awaitLatch(working);
 
-                assertThrows(RejectedExecutionException.class, () -> pool.execute(() -> fail("대기열이 없습니다.")));
+                assertThrows(TaskRejectedException.class, () -> pool.execute(() -> fail("대기열이 없습니다.")));
             } finally {
                 release.countDown();
             }
@@ -176,7 +190,8 @@ class DispatchWorkerPoolTest {
     void reusedWorkerOnlyReceivesTheCallingRequestIdAndDropsThePreviousContext() throws Exception {
         String requestId = UUID.randomUUID().toString();
 
-        try (var pool = new DispatchWorkerPool(1, 1)) {
+        try (var context = poolContext(1)) {
+            var pool = context.getBean("dispatchThreadPool", ThreadPoolTaskExecutor.class);
             try (var request = MDC.putCloseable("requestId", requestId);
                  var privateContext = MDC.putCloseable("privateField", "local")) {
                 var first = CompletableFuture.supplyAsync(() -> {
@@ -185,19 +200,40 @@ class DispatchWorkerPoolTest {
                     MDC.put("workerField", "previous");
 
                     return captured;
-                }, pool::execute);
+                }, pool);
                 assertThat(first.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).containsExactlyEntriesOf(Map.of("requestId", requestId));
 
                 assertEquals("local", MDC.get("privateField"));
                 assertEquals(requestId, MDC.get("requestId"));
             }
 
-            var second = CompletableFuture.supplyAsync(MDC::getCopyOfContextMap, pool::execute);
+            var second = CompletableFuture.supplyAsync(MDC::getCopyOfContextMap, pool);
             assertThat(second.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isNullOrEmpty();
         }
     }
 
-    private static void await(CountDownLatch latch) {
+    @ParameterizedTest
+    @CsvSource({"0, 1", "-1, 0", "1, -1"})
+    void rejectsInvalidPoolSettings(int workers, int queueCapacity) {
+        var configuration = new DispatchThreadPoolConfiguration();
+
+        assertThrows(IllegalArgumentException.class, () -> configuration.dispatchThreadPool(workers, queueCapacity));
+    }
+
+    private static AnnotationConfigApplicationContext poolContext(int queueCapacity) {
+        var context = new AnnotationConfigApplicationContext();
+
+        TestPropertyValues.of("notification.dispatch.consumer.enabled=true", "notification.dispatch.pool.workers=1",
+                "notification.dispatch.pool.queue-capacity=" + queueCapacity).applyTo(context);
+
+        context.registerBean("notificationDeliveryService", NotificationDeliveryService.class, () -> mock(NotificationDeliveryService.class));
+        context.register(DispatchThreadPoolConfiguration.class);
+        context.refresh();
+
+        return context;
+    }
+
+    private static void awaitLatch(CountDownLatch latch) {
         try {
             assertTrue(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "발송 작업의 다음 단계에 도달해야 합니다.");
         } catch (InterruptedException interrupted) {

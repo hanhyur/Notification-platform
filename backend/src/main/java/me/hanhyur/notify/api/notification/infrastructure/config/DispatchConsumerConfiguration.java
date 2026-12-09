@@ -7,9 +7,9 @@ import me.hanhyur.notify.api.notification.application.delivery.NotificationProvi
 import me.hanhyur.notify.api.notification.domain.NotificationRepository;
 import me.hanhyur.notify.api.notification.infrastructure.kafka.KafkaDispatchListener;
 import me.hanhyur.notify.api.notification.infrastructure.provider.SandboxHttpNotificationProvider;
-import me.hanhyur.notify.api.notification.infrastructure.worker.DispatchWorkerPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.kafka.autoconfigure.ConcurrentKafkaListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.DependsOn;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
@@ -63,16 +63,9 @@ public class DispatchConsumerConfiguration {
     }
 
     @Bean
-    @DependsOn("notificationDeliveryService")
-    DispatchWorkerPool dispatchWorkerPool(@Value("${notification.dispatch.pool.workers:2}") int workers,
-            @Value("${notification.dispatch.pool.queue-capacity:2}") int queueCapacity) {
-        return new DispatchWorkerPool(workers, queueCapacity);
-    }
-
-    @Bean
     KafkaDispatchListener kafkaDispatchListener(JsonMapper json, NotificationDeliveryService delivery, Clock clock,
-            DispatchWorkerPool workers) {
-        return new KafkaDispatchListener(json, delivery, clock, workers::execute);
+            @Qualifier("dispatchThreadPool") AsyncTaskExecutor dispatchThreadPool) {
+        return new KafkaDispatchListener(json, delivery, clock, dispatchThreadPool);
     }
 
     @Bean
