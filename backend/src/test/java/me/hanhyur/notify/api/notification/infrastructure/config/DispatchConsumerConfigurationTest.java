@@ -9,8 +9,10 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
@@ -24,8 +26,8 @@ import static org.mockito.Mockito.*;
 class DispatchConsumerConfigurationTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(KafkaAutoConfiguration.class))
-            .withUserConfiguration(DispatchConsumerConfiguration.class)
+            .withConfiguration(AutoConfigurations.of(KafkaAutoConfiguration.class, TaskExecutionAutoConfiguration.class))
+            .withUserConfiguration(DispatchConsumerConfiguration.class, DispatchThreadPoolConfiguration.class)
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
             .withBean(NotificationDispatchClaimRepository.class, () -> mock(NotificationDispatchClaimRepository.class))
             .withBean(NotificationDeliveryResultRepository.class, () -> mock(NotificationDeliveryResultRepository.class))
@@ -49,6 +51,7 @@ class DispatchConsumerConfigurationTest {
             assertNull(context.getStartupFailure());
 
             assertTrue(context.getBeansOfType(KafkaDispatchListener.class).isEmpty());
+            assertFalse(context.containsBean("dispatchThreadPool"));
             assertTrue(context.getBean(KafkaListenerEndpointRegistry.class).getListenerContainerIds().isEmpty());
         });
     }
@@ -80,6 +83,10 @@ class DispatchConsumerConfigurationTest {
                 "spring.kafka.consumer.enable-auto-commit=true"
         ).run(context -> {
             assertNull(context.getStartupFailure());
+
+            var applicationExecutor = context.getBean("applicationTaskExecutor", AsyncTaskExecutor.class);
+            var dispatchExecutor = context.getBean("dispatchThreadPool", AsyncTaskExecutor.class);
+            assertNotSame(applicationExecutor, dispatchExecutor);
 
             var registry = context.getBean(KafkaListenerEndpointRegistry.class);
             var listener = assertInstanceOf(ConcurrentMessageListenerContainer.class,

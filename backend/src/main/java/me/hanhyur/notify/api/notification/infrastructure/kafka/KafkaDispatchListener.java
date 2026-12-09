@@ -5,6 +5,7 @@ import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.kafka.annotation.KafkaListener;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -16,16 +17,16 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.Executor;
 
 public class KafkaDispatchListener {
 
     private final ObjectReader events;
     private final NotificationDeliveryService delivery;
     private final Clock clock;
-    private final Executor workers;
+    private final AsyncTaskExecutor dispatchThreadPool;
 
-    public KafkaDispatchListener(JsonMapper json, NotificationDeliveryService delivery, Clock clock, Executor workers) {
+    public KafkaDispatchListener(JsonMapper json, NotificationDeliveryService delivery, Clock clock,
+            AsyncTaskExecutor dispatchThreadPool) {
         this.events = json.readerFor(DispatchRequestedV1.class)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
                         DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
@@ -33,7 +34,7 @@ public class KafkaDispatchListener {
 
         this.delivery = Objects.requireNonNull(delivery);
         this.clock = Objects.requireNonNull(clock);
-        this.workers = Objects.requireNonNull(workers);
+        this.dispatchThreadPool = Objects.requireNonNull(dispatchThreadPool);
     }
 
     @KafkaListener(id = "notificationDispatchClaim", topics = "${notification.outbox.kafka.topic}",
@@ -47,8 +48,8 @@ public class KafkaDispatchListener {
             throw new IllegalArgumentException("Kafka 키와 알림 식별자가 일치해야 합니다.");
         }
 
-        var pending = CompletableFuture.runAsync(() -> deliverWhenDue(event), workers);
-        awaitDelivery(pending);
+        var deliveryTask = dispatchThreadPool.submitCompletable(() -> deliverWhenDue(event));
+        awaitDelivery(deliveryTask);
     }
 
     private static void awaitDelivery(CompletableFuture<Void> pending) {

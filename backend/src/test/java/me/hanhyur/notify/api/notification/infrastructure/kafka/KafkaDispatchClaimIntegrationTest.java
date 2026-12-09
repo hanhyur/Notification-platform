@@ -10,7 +10,6 @@ import me.hanhyur.notify.api.notification.domain.Notification;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 import me.hanhyur.notify.api.notification.domain.NotificationRepository;
 import me.hanhyur.notify.api.notification.domain.NotificationStatus;
-import me.hanhyur.notify.api.notification.infrastructure.worker.DispatchWorkerPool;
 import me.hanhyur.notify.api.support.PostgresTestConfiguration;
 
 import ch.qos.logback.classic.Level;
@@ -31,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -42,6 +42,7 @@ import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -109,7 +110,8 @@ class KafkaDispatchClaimIntegrationTest {
     @Autowired
     private KafkaListenerEndpointRegistry listeners;
     @Autowired
-    private DispatchWorkerPool workers;
+    @Qualifier("dispatchThreadPool")
+    private ThreadPoolTaskExecutor workers;
     @Autowired
     private NotificationRepository notifications;
     @Autowired

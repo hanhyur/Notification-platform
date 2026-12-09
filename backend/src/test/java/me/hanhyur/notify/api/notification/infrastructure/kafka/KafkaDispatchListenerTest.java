@@ -2,7 +2,6 @@ package me.hanhyur.notify.api.notification.infrastructure.kafka;
 
 import me.hanhyur.notify.api.notification.application.delivery.NotificationDeliveryService;
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
-import me.hanhyur.notify.api.notification.infrastructure.worker.DispatchWorkerPool;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -128,7 +127,7 @@ class KafkaDispatchListenerTest {
         var failure = new IllegalStateException("선점 저장 실패");
         doThrow(failure).when(delivery).deliver(event, NOW);
 
-        try (var workers = new DispatchWorkerPool(1, 0)) {
+        try (var workers = Executors.newSingleThreadExecutor()) {
             var asynchronousListener = new KafkaDispatchListener(json, delivery, clock, workers::execute);
 
             assertSame(failure, assertThrows(IllegalStateException.class, () -> asynchronousListener.receive(record)));
