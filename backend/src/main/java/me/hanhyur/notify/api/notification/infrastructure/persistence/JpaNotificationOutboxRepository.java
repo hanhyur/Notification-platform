@@ -42,8 +42,7 @@ public class JpaNotificationOutboxRepository
         if (limit < 1) {
             throw new IllegalArgumentException("조회 건수는 1 이상이어야 합니다.");
         }
-        return events.findByPublishedAtIsNullAndAvailableAtLessThanEqualOrderByAvailableAtAscEventIdAsc(
-                        now, Limit.of(limit))
+        return events.findPending(now, Limit.of(limit))
                 .stream()
                 .map(NotificationOutboxJpaEntity::toDomain)
                 .toList();

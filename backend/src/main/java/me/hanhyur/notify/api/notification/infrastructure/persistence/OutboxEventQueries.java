@@ -1,7 +1,9 @@
 package me.hanhyur.notify.api.notification.infrastructure.persistence;
 
 import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -12,6 +14,10 @@ interface OutboxEventQueries extends Repository<NotificationOutboxJpaEntity, UUI
 
     Optional<NotificationOutboxJpaEntity> findByDispatchId(UUID dispatchId);
 
-    List<NotificationOutboxJpaEntity> findByPublishedAtIsNullAndAvailableAtLessThanEqualOrderByAvailableAtAscEventIdAsc(
-            Instant now, Limit limit);
+    @Query("""
+            select event from NotificationOutboxJpaEntity event
+            where event.publishedAt is null and event.availableAt <= :now
+            order by event.availableAt, event.eventId
+            """)
+    List<NotificationOutboxJpaEntity> findPending(@Param("now") Instant now, Limit limit);
 }
