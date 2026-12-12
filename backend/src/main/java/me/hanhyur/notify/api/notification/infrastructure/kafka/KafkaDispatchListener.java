@@ -5,6 +5,7 @@ import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.slf4j.MDC;
 import org.springframework.kafka.annotation.KafkaListener;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -48,12 +49,9 @@ public class KafkaDispatchListener {
             throw new IllegalArgumentException("Kafka 키와 알림 식별자가 일치해야 합니다.");
         }
 
-        Future<?> deliveryTask = dispatchThreadPool.submit(new RequestIdTask(() -> deliverWhenDue(event)));
-
-        awaitDelivery(deliveryTask);
-    }
-
-    private static void awaitDelivery(Future<?> deliveryTask) {
+        String requestId = MDC.get("requestId");
+        Runnable task = () -> deliverWhenDue(event, requestId);
+        Future<?> deliveryTask = dispatchThreadPool.submit(task);
         boolean interrupted = false;
         try {
             while (true) {
@@ -81,13 +79,21 @@ public class KafkaDispatchListener {
         }
     }
 
-    private void deliverWhenDue(NotificationOutboxEvent event) {
-        Instant now = clock.instant();
-        if (event.availableAt().isAfter(now)) {
-            throw new IllegalStateException("발송 가능한 시각이 아닙니다.");
-        }
+    private void deliverWhenDue(NotificationOutboxEvent event, String requestId) {
+        try {
+            if (requestId != null) {
+                MDC.put("requestId", requestId);
+            }
 
-        delivery.deliver(event, now);
+            Instant now = clock.instant();
+            if (event.availableAt().isAfter(now)) {
+                throw new IllegalStateException("발송 가능한 시각이 아닙니다.");
+            }
+
+            delivery.deliver(event, now);
+        } finally {
+            MDC.clear();
+        }
     }
 
     private NotificationOutboxEvent decode(String payload) {
