@@ -17,7 +17,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.kafka.autoconfigure.ConcurrentKafkaListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
@@ -29,6 +28,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "notification.dispatch.consumer", name = "enabled", havingValue = "true")
@@ -64,7 +64,7 @@ public class DispatchConsumerConfiguration {
 
     @Bean
     KafkaDispatchListener kafkaDispatchListener(JsonMapper json, NotificationDeliveryService delivery, Clock clock,
-            @Qualifier("dispatchThreadPool") AsyncTaskExecutor dispatchThreadPool) {
+            @Qualifier("dispatchThreadPool") ExecutorService dispatchThreadPool) {
         return new KafkaDispatchListener(json, delivery, clock, dispatchThreadPool);
     }
 

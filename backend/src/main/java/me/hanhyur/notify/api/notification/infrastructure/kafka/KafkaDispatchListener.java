@@ -5,7 +5,6 @@ import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.kafka.annotation.KafkaListener;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -15,18 +14,19 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 
 public class KafkaDispatchListener {
 
     private final ObjectReader events;
     private final NotificationDeliveryService delivery;
     private final Clock clock;
-    private final AsyncTaskExecutor dispatchThreadPool;
+    private final ExecutorService dispatchThreadPool;
 
     public KafkaDispatchListener(JsonMapper json, NotificationDeliveryService delivery, Clock clock,
-            AsyncTaskExecutor dispatchThreadPool) {
+            ExecutorService dispatchThreadPool) {
         this.events = json.readerFor(DispatchRequestedV1.class)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
                         DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
@@ -48,14 +48,24 @@ public class KafkaDispatchListener {
             throw new IllegalArgumentException("Kafka 키와 알림 식별자가 일치해야 합니다.");
         }
 
-        var deliveryTask = dispatchThreadPool.submitCompletable(() -> deliverWhenDue(event));
+        Future<?> deliveryTask = dispatchThreadPool.submit(new RequestIdTask(() -> deliverWhenDue(event)));
+
         awaitDelivery(deliveryTask);
     }
 
-    private static void awaitDelivery(CompletableFuture<Void> pending) {
+    private static void awaitDelivery(Future<?> deliveryTask) {
+        boolean interrupted = false;
         try {
-            pending.join();
-        } catch (CompletionException failure) {
+            while (true) {
+                try {
+                    deliveryTask.get();
+
+                    return;
+                } catch (InterruptedException exception) {
+                    interrupted = true;
+                }
+            }
+        } catch (ExecutionException failure) {
             if (failure.getCause() instanceof RuntimeException cause) {
                 throw cause;
             }
@@ -63,7 +73,11 @@ public class KafkaDispatchListener {
             if (failure.getCause() instanceof Error cause) {
                 throw cause;
             }
-            throw failure;
+            throw new IllegalStateException("발송 작업을 완료하지 못했습니다.", failure.getCause());
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

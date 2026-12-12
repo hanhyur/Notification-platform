@@ -19,6 +19,7 @@ import org.springframework.kafka.listener.ContainerProperties;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
+import java.util.concurrent.ExecutorService;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -85,7 +86,7 @@ class DispatchConsumerConfigurationTest {
             assertNull(context.getStartupFailure());
 
             var applicationExecutor = context.getBean("applicationTaskExecutor", AsyncTaskExecutor.class);
-            var dispatchExecutor = context.getBean("dispatchThreadPool", AsyncTaskExecutor.class);
+            var dispatchExecutor = context.getBean("dispatchThreadPool", ExecutorService.class);
             assertNotSame(applicationExecutor, dispatchExecutor);
 
             var registry = context.getBean(KafkaListenerEndpointRegistry.class);
