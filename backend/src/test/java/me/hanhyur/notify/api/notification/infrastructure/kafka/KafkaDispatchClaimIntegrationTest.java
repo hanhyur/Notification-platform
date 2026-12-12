@@ -63,6 +63,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -74,8 +75,6 @@ import static org.junit.jupiter.api.Assertions.*;
         "notification.dispatch.consumer.enabled=true",
         "notification.dispatch.consumer.group-id=dispatch-claim-integration",
         "notification.dispatch.consumer.concurrency=2",
-        "notification.dispatch.pool.workers=2",
-        "notification.dispatch.pool.queue-capacity=1",
         "notification.dispatch.provider.response-timeout=20s",
         "notification.outbox.kafka.topic=dispatch-claim-test"
 })
@@ -91,7 +90,6 @@ class KafkaDispatchClaimIntegrationTest {
     private final AtomicInteger requests = new AtomicInteger();
     private final CompletableFuture<JsonNode> received = new CompletableFuture<>();
     private final CountDownLatch allowResponse = new CountDownLatch(1);
-    private final CountDownLatch scheduledForRedelivery = new CountDownLatch(1);
     private final Logger notificationLogger = (Logger) LoggerFactory.getLogger("me.hanhyur.notify.api.notification");
     private final List<LifecycleLog> lifecycleLogs = new CopyOnWriteArrayList<>();
     private volatile UUID expectedDispatchId;
@@ -321,7 +319,7 @@ class KafkaDispatchClaimIntegrationTest {
 
     @Test
     @Timeout(45)
-    void rejectedRecordStaysUnclaimedAndIsRedeliveredWhenThePoolHasCapacity() throws Exception {
+    void queuedRecordDoesNotClaimOrCommitUntilAWorkerIsAvailable() throws Exception {
         var saved = registration.register(new RegisterNotificationCommand(
                 "customer-1001", Channel.EMAIL, "sample@example.com", "주문 안내", "주문이 접수되었습니다.", null));
 
@@ -352,11 +350,9 @@ class KafkaDispatchClaimIntegrationTest {
 
             assertTrue(bothBusy.await(WAIT.toMillis(), TimeUnit.MILLISECONDS));
 
-            workers.execute(() -> {});
-
             sendToPartition(event, 0);
 
-            assertTrue(scheduledForRedelivery.await(WAIT.toMillis(), TimeUnit.MILLISECONDS), "포화된 작업은 Kafka 재처리 대상으로 남아야 합니다.");
+            await().atMost(WAIT).until(() -> ((ThreadPoolExecutor) workers).getQueue().size() == 1);
 
             assertEquals(0L, committedOffset(admin, 0));
             assertEquals(NotificationStatus.QUEUED, notifications.findById(saved.notificationId()).orElseThrow().status());
@@ -381,10 +377,6 @@ class KafkaDispatchClaimIntegrationTest {
         lifecycleAppender = new AppenderBase<>() {
             @Override
             protected void append(ILoggingEvent entry) {
-                if (entry.getFormattedMessage().startsWith("발송 이벤트 재시도 예정.")) {
-                    scheduledForRedelivery.countDown();
-                }
-
                 var fields = List.of(entry.getFormattedMessage().split(" "));
                 String stage = fields.getFirst();
                 if (LIFECYCLE_STAGES.contains(stage)) {

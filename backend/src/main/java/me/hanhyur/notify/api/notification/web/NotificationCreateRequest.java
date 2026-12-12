@@ -10,13 +10,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.hibernate.validator.constraints.CodePointLength;
 import org.hibernate.validator.group.GroupSequenceProvider;
+import org.hibernate.validator.spi.group.DefaultGroupSequenceProvider;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Set;
 
-@GroupSequenceProvider(NotificationCreateGroupSequenceProvider.class)
+@GroupSequenceProvider(NotificationCreateRequest.RecipientChecks.class)
 public record NotificationCreateRequest(
         @NotBlank
         @CodePointLength(max = 100)
@@ -90,15 +92,27 @@ public record NotificationCreateRequest(
         return "NotificationCreateRequest[channel=" + channel + ", scheduledAt=" + scheduledAt + "]";
     }
 
-    public interface EmailChecks {
+    public static class RecipientChecks implements DefaultGroupSequenceProvider<NotificationCreateRequest> {
 
+        @Override
+        public List<Class<?>> getValidationGroups(Class<?> beanType, NotificationCreateRequest request) {
+            if (request == null || request.channel() == null) {
+                return List.of(NotificationCreateRequest.class);
+            }
+
+            Class<?> format = switch (request.channel()) {
+                case EMAIL -> EmailChecks.class;
+                case SMS -> SmsChecks.class;
+                case KAKAOTALK -> KakaoChecks.class;
+            };
+
+            return List.of(NotificationCreateRequest.class, format);
+        }
     }
 
-    public interface SmsChecks {
+    interface EmailChecks {}
 
-    }
+    interface SmsChecks {}
 
-    public interface KakaoChecks {
-
-    }
+    interface KakaoChecks {}
 }
