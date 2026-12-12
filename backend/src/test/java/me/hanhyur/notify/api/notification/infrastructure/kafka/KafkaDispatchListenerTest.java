@@ -4,21 +4,28 @@ import me.hanhyur.notify.api.notification.application.delivery.NotificationDeliv
 import me.hanhyur.notify.api.notification.domain.NotificationOutboxEvent;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.MDC;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -28,7 +35,13 @@ class KafkaDispatchListenerTest {
     private final NotificationDeliveryService delivery = mock();
     private final JsonMapper json = JsonMapper.builder().build();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final KafkaDispatchListener listener = new KafkaDispatchListener(json, delivery, clock, Runnable::run);
+    private final ExecutorService workers = Executors.newSingleThreadExecutor();
+    private final KafkaDispatchListener listener = new KafkaDispatchListener(json, delivery, clock, workers);
+
+    @AfterEach
+    void closeWorkers() {
+        workers.close();
+    }
 
     @Test
     void readsThePersistedV1JsonContract() {
@@ -56,34 +69,42 @@ class KafkaDispatchListenerTest {
         verifyNoMoreInteractions(delivery);
     }
 
-    @Test
-    void returnsToTheContainerOnlyAfterTheSubmittedDeliveryFinishes() throws Exception {
-        var submitted = new CompletableFuture<Runnable>();
-        var controlled = new KafkaDispatchListener(json, delivery, clock, submitted::complete);
-
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void waitsForDeliveryAndRestoresTheListenerInterruptStatus(boolean interrupt) throws Exception {
+        var executingWorker = new CompletableFuture<Thread>();
+        var release = new CountDownLatch(1);
         var event = eventDueAt(NOW);
         var message = record(event.notificationId().toString(), json.writeValueAsString(event));
 
-        try (var consumer = Executors.newVirtualThreadPerTaskExecutor()) {
-            var returned = CompletableFuture.runAsync(() -> controlled.receive(message), consumer);
-            try {
-                CompletableFuture.anyOf(submitted, returned).get(5, TimeUnit.SECONDS);
+        doAnswer(call -> {
+            executingWorker.complete(Thread.currentThread());
 
-                assertTrue(submitted.isDone(), "리스너가 발송 작업을 지정한 실행기에 넘겨야 합니다.");
+            assertTrue(release.await(5, TimeUnit.SECONDS));
 
-                verifyNoInteractions(delivery);
+            return null;
+        }).when(delivery).deliver(event, NOW);
 
-                assertThrows(TimeoutException.class, () -> returned.get(100, TimeUnit.MILLISECONDS));
-            } finally {
-                if (submitted.isDone()) {
-                    submitted.join().run();
-                }
+        var returned = new FutureTask<>(() -> {
+            listener.receive(message);
+
+            return Thread.currentThread().isInterrupted();
+        });
+        Thread consumer = Thread.ofVirtual().start(returned);
+        try {
+            assertNotSame(consumer, executingWorker.get(5, TimeUnit.SECONDS));
+
+            if (interrupt) {
+                consumer.interrupt();
             }
 
-            returned.get(5, TimeUnit.SECONDS);
-
-            verify(delivery).deliver(event, NOW);
+            assertThrows(TimeoutException.class, () -> returned.get(100, TimeUnit.MILLISECONDS));
+        } finally {
+            release.countDown();
         }
+
+        assertEquals(interrupt, returned.get(5, TimeUnit.SECONDS));
+        verify(delivery).deliver(event, NOW);
     }
 
     @ParameterizedTest
@@ -127,15 +148,47 @@ class KafkaDispatchListenerTest {
         var failure = new IllegalStateException("선점 저장 실패");
         doThrow(failure).when(delivery).deliver(event, NOW);
 
-        try (var workers = Executors.newSingleThreadExecutor()) {
-            var asynchronousListener = new KafkaDispatchListener(json, delivery, clock, workers::execute);
-
-            assertSame(failure, assertThrows(IllegalStateException.class, () -> asynchronousListener.receive(record)));
-        }
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> listener.receive(record)));
 
         verify(delivery).deliver(event, NOW);
 
         verifyNoMoreInteractions(delivery);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void forwardsOnlyTheRequestIdAndClearsTheWorkerContextAfterDelivery(boolean failDelivery) throws Exception {
+        String requestId = UUID.randomUUID().toString();
+        var event = eventDueAt(NOW);
+        var message = record(event.notificationId().toString(), json.writeValueAsString(event));
+        var failure = new IllegalStateException("발송 결과 저장 실패");
+
+        doAnswer(call -> {
+            assertThat(MDC.getCopyOfContextMap()).containsExactlyEntriesOf(Map.of("requestId", requestId));
+
+            MDC.put("workerField", "previous");
+
+            if (failDelivery) {
+                throw failure;
+            }
+
+            return null;
+        }).when(delivery).deliver(event, NOW);
+
+        try (var request = MDC.putCloseable("requestId", requestId);
+             var privateContext = MDC.putCloseable("privateField", "local")) {
+            if (failDelivery) {
+                assertSame(failure, assertThrows(IllegalStateException.class, () -> listener.receive(message)));
+            } else {
+                listener.receive(message);
+            }
+
+            assertEquals("local", MDC.get("privateField"));
+            assertEquals(requestId, MDC.get("requestId"));
+        }
+
+        var nextContext = workers.submit(MDC::getCopyOfContextMap);
+        assertThat(nextContext.get(5, TimeUnit.SECONDS)).isNullOrEmpty();
     }
 
     private NotificationOutboxEvent eventDueAt(Instant availableAt) {
