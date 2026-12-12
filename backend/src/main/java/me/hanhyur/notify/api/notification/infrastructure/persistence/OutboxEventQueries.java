@@ -12,7 +12,8 @@ import java.util.UUID;
 
 interface OutboxEventQueries extends Repository<NotificationOutboxJpaEntity, UUID> {
 
-    Optional<NotificationOutboxJpaEntity> findByDispatchId(UUID dispatchId);
+    @Query("select event.availableAt from NotificationOutboxJpaEntity event where event.dispatchId = :dispatchId")
+    Optional<Instant> findAvailableAt(@Param("dispatchId") UUID dispatchId);
 
     @Query("""
             select event from NotificationOutboxJpaEntity event

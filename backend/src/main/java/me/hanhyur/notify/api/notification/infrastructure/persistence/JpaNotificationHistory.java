@@ -54,8 +54,7 @@ class JpaNotificationHistory implements NotificationDetails, OperatorNotificatio
         Instant nextAttemptAt = null;
 
         if (notification.status() == NotificationStatus.RETRY_WAIT) {
-            nextAttemptAt = outbox.findByDispatchId(notification.currentDispatchId())
-                    .orElseThrow().toDomain().availableAt();
+            nextAttemptAt = outbox.findAvailableAt(notification.currentDispatchId()).orElseThrow();
         }
 
         return NotificationDetail.from(notification, nextAttemptAt, entity.acceptedAt(),
